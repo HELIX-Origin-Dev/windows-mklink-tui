@@ -1,0 +1,20 @@
+# Windows MKLink TUI
+
+**Windows MKLink TUI** is a compact, keyboard-driven **PowerShell 5.1 & 7+ TUI and CLI** built by **HELIX Origin** for managing every feature of the native Windows **`mklink`** command safely.
+
+Working directly with `cmd /c mklink` can be error-prone—it is easy to swap the `<Link>` and `<Target>` arguments, hit silent privilege errors, create dangling links, or accidentally delete a target directory's contents when trying to remove a junction. Windows MKLink TUI eliminates those hazards with pre-flight validation, live command previews, broken-link auditing, rollback-safe retargeting, JSON manifest backups, and target-preserving link removal.
+
+## Supported `mklink` Modes
+
+| Link Type | Native Flag | Target Kind | Privileges Required | Scope |
+| --- | --- | --- | --- | --- |
+| **Directory Junction** | `/J` | Directory | Standard user | Local NTFS / ReFS volumes |
+| **Directory Symlink** | `/D` | Directory | Admin **or** Windows Developer Mode | Local, relative, or UNC paths |
+| **File Symlink** | *(none)* | File | Admin **or** Windows Developer Mode | Local, relative, or UNC paths |
+| **File Hardlink** | `/H` | File | Standard user | Same NTFS volume only |
+
+## Where to Start
+
+- **New users:** Read [Getting Started](user/getting-started.md) and [Link Types & Pre-Flight Rules](user/link-types.md).
+- **Daily workflows:** Explore [TUI Navigation & Views](user/tui-guide.md) and [Headless CLI Reference](user/cli-reference.md).
+- **Contributors:** See [Architecture & Native Interop](developer/architecture.md) and [Testing & CI](developer/testing-and-ci.md).
