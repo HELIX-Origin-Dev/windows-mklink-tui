@@ -2,12 +2,17 @@
 
 ## Running the Test Suite Locally
 
+The suite is **modular**: `tests/Run-Tests.ps1` is a thin runner over per-area suites (`01-AstCompatibility`, `02-ModuleImports`, `03-FilesystemLinks`, `04-ThemeHelpers`) sharing `_harness.ps1`. Run everything or target one area with `-Filter`:
+
 ```powershell
 # Windows PowerShell 5.1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\Run-Tests.ps1
 
 # PowerShell 7+
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\tests\Run-Tests.ps1
+
+# Targeted suites only (-ListSuites lists them)
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tests\Run-Tests.ps1 -Filter FilesystemLinks
 ```
 
 ## Coverage Summary
