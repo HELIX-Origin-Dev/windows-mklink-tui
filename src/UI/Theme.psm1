@@ -251,7 +251,8 @@ function Write-TuiHeader {
     [CmdletBinding()]
     param(
         [string]$ViewTitle = 'Dashboard',
-        [psobject]$Capabilities
+        [psobject]$Capabilities,
+        [string]$AppTitle = ''
     )
 
     Clear-Host
@@ -262,7 +263,18 @@ function Write-TuiHeader {
 
     # Title bar (Portable Utility Manager style): app + view left, env right.
     # Sky cyan border/title from the HELIX gradient (#38BDF8 -> #818CF8 -> #F43F5E).
-    $appTitle = 'WINDOWS MKLINK TUI v0.1.1'
+    $appTitle = $AppTitle
+    if (-not $appTitle) {
+        $appTitle = 'WINDOWS MKLINK TUI'
+        try {
+            $repoDir = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+            $versionFile = Join-Path $repoDir 'VERSION'
+            if (Test-Path -LiteralPath $versionFile) {
+                $versionText = (Get-Content -LiteralPath $versionFile -Raw).Trim()
+                if ($versionText) { $appTitle = "WINDOWS MKLINK TUI v$versionText" }
+            }
+        } catch { }
+    }
     $psBadge = "PS $($PSVersionTable.PSVersion.Major).$($PSVersionTable.PSVersion.Minor)"
     $privText = if ($Capabilities) { $Capabilities.PrivilegeLabel } else { 'STANDARD' }
     $privColor = if ($Capabilities -and $Capabilities.IsAdministrator) {
