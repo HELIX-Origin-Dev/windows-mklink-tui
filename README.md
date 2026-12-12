@@ -80,11 +80,11 @@ windows-mklink-tui/
 ├── Start-MklinkTui.cmd           # Double-click launcher (prefers pwsh, falls back to powershell)
 ├── src/
 │   ├── Core/
-│   │   ├── Config.psm1           # App metadata, AppData/LocalAppData paths, settings.json
+│   │   ├── Config.psm1           # App metadata, modular config/app.ini, AppData paths
 │   │   ├── Elevation.psm1        # Admin token + Windows Developer Mode check, UAC relaunch
 │   │   └── MklinkEngine.psm1     # Native mklink wrapper, Win32 hardlink/reparse inspector, safe unlink, retarget, manifests
 │   └── UI/
-│       ├── Theme.psm1            # Adaptive Unicode/ASCII glyphs, header capability badges, footer
+│       ├── Theme.psm1            # Two-pane TUI chrome, glyphs, badge colors
 │       ├── Controls.psm1         # Keyboard reader, multi-select list, WinForms file/folder pickers
 │       └── Views.psm1            # Dashboard and 6 interactive views
 ├── tests/

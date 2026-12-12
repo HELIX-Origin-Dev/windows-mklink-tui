@@ -149,13 +149,14 @@ try {
     $whatIfRestore = Import-MklinkManifest -ManifestFile $exp.FilePath -WhatIfMode
     Assert-Test -Name 'Import-MklinkManifest -WhatIfMode simulates manifest restore' -Condition ($whatIfRestore.Created -eq 1 -and $whatIfRestore.Failed -eq 0 -and $whatIfRestore.DryRun)
 
-    # 3e. Config settings save/load roundtrip
+    # 3e. Config settings save/load roundtrip (modular INI, sandboxed root)
+    $cfgRoot = Join-Path $sandbox 'config'
     $cfg = Get-DefaultMklinkSettings
     $cfg.ScanRecursiveMaxDepth = 9
     $cfg.IncludeHardlinksInScan = $true
-    Save-MklinkSettings -Settings $cfg
-    $cfgReloaded = Get-MklinkSettings
-    Assert-Test -Name 'Persists and reloads settings.json cleanly' -Condition ($cfgReloaded.ScanRecursiveMaxDepth -eq 9 -and $cfgReloaded.IncludeHardlinksInScan -eq $true)
+    Save-MklinkSettings -Settings $cfg -ConfigRoot $cfgRoot
+    $cfgReloaded = Get-MklinkSettings -ConfigRoot $cfgRoot
+    Assert-Test -Name 'Persists and reloads modular config/app.ini cleanly' -Condition ((Test-Path -LiteralPath (Join-Path $cfgRoot 'app.ini')) -and $cfgReloaded.ScanRecursiveMaxDepth -eq 9 -and $cfgReloaded.IncludeHardlinksInScan -eq $true)
 
     # 3f. Live NTFS mklink integration (runs on normal Windows sessions & CI; skips gracefully if restricted sandbox denies reparse creation)
     $jRes = New-MklinkEntry -LinkType 'Junction' -LinkPath $juncPath -TargetPath $targetDir1 -RequireExistingTarget

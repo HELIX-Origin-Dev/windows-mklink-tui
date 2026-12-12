@@ -23,10 +23,10 @@ flowchart LR
 
 | Module | Path | Responsibilities |
 | --- | --- | --- |
-| **Config** | `src/Core/Config.psm1` | App metadata (`HELIX Origin`), OS `APPDATA`/`LOCALAPPDATA` paths, and `settings.json` persistence. |
+| **Config** | `src/Core/Config.psm1` | App metadata (`HELIX Origin`), modular INI config at project root `config/app.ini` (legacy AppData `settings.json` fallback), AppData/LocalAppData paths for backups/logs. |
 | **Elevation** | `src/Core/Elevation.psm1` | Administrator token check, Windows Developer Mode registry check (`AllowDevelopmentWithoutDevLicense`), capability summary, and UAC `runas` relaunch. |
 | **MklinkEngine** | `src/Core/MklinkEngine.psm1` | Native `cmd.exe /d /c mklink` wrapper, pre-flight NTFS/volume validator, Win32 P/Invoke hardlink count & reparse tag inspection, loop-safe recursive scanner, target-preserving unlink (`RemoveDirectoryW`), rollback-safe retargeting, and JSON manifest export/import. |
-| **Theme** | `src/UI/Theme.psm1` | Adaptive Unicode/ASCII glyphs, console bounds, truncation helpers, badge colors, and header/footer rendering. |
+| **Theme** | `src/UI/Theme.psm1` | Two-pane TUI chrome (cyan title bar, rounded panels, segmented hint footer), adaptive Unicode/OEM/ASCII glyphs, console bounds, truncation helpers, and badge colors. |
 | **Controls** | `src/UI/Controls.psm1` | Keyboard input, confirmation/text prompts, native WinForms File & Folder dialogs, and scrollable `/` filterable multi-select lists. |
 | **Views** | `src/UI/Views.psm1` | Dashboard loop (`Start-MklinkTuiLoop`) and all 6 interactive views. |
 

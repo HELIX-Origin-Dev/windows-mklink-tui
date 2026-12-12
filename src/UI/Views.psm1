@@ -423,14 +423,14 @@ function Show-SettingsView {
             Write-Host '    Tip: Enable Settings -> System -> For developers -> Developer Mode for non-admin symlinks.' -ForegroundColor DarkGray
         }
         Write-Host ''
-        Write-Host '  Preferences (saved to settings.json):' -ForegroundColor White
+        Write-Host '  Preferences (saved to config/app.ini):' -ForegroundColor White
         Write-Host "    [1] Require Existing Target on Create : $($Settings.RequireExistingTarget)" -ForegroundColor Cyan
         Write-Host "    [2] Include Hardlinks in Folder Scans : $($Settings.IncludeHardlinksInScan)" -ForegroundColor Cyan
         Write-Host "    [3] Include Hidden Files/Folders      : $($Settings.IncludeHiddenItems)" -ForegroundColor Cyan
         Write-Host "    [4] Auto-Backup Before Unlink/Retarget: $($Settings.AutoBackupBeforeChanges)" -ForegroundColor Cyan
         Write-Host "    [5] Scan Recursive Max Depth          : $($Settings.ScanRecursiveMaxDepth)" -ForegroundColor Cyan
         Write-Host ''
-        Write-Host "  Config: $($Dirs.SettingsFile)" -ForegroundColor DarkGray
+        Write-Host "  Config: $(Join-Path (Get-MklinkConfigRoot) 'app.ini')" -ForegroundColor DarkGray
         Write-Host "  Backup: $($Dirs.BackupDir)" -ForegroundColor DarkGray
         Write-Host ''
         Write-TuiFooter -HintText '[1-5] Toggle / Edit Setting  [Esc] Back'
@@ -483,27 +483,115 @@ function Start-MklinkTuiLoop {
     while ($true) {
         $caps = Get-MklinkCapabilityStatus
         Write-TuiHeader -ViewTitle 'Dashboard' -Capabilities $caps
-        Write-Host ''
 
+        # Two-pane dashboard: ACTIONS (left) + DETAILS & STATUS (right)
+        $dimDash = Get-ConsoleDimensions
+        $leftW = [Math]::Max(32, [Math]::Min(56, [Math]::Floor($dimDash.Width * 0.44)))
+        $rightW = [Math]::Max(24, $dimDash.Width - $leftW - 1)
+        $leftInner = [Math]::Max(1, $leftW - 2)
+        $rightInner = [Math]::Max(1, $rightW - 2)
+        $leftBorder = [ConsoleColor]::Cyan
+        $rightBorder = [ConsoleColor]::Gray
+        $highlightBg = [ConsoleColor]::DarkBlue
+
+        $privValue = [string]$caps.PrivilegeLabel
+        $privColor = if ($caps.IsAdministrator) { 'Green' } elseif ($caps.DeveloperModeEnabled) { 'Cyan' } else { 'Yellow' }
+        $devValue = if ($caps.DeveloperModeEnabled) { 'Enabled' } else { 'Disabled' }
+        $symValue = if ($caps.CanCreateSymlink) { 'OK' } else { 'Admin/DevMode' }
+        $symColor = if ($caps.CanCreateSymlink) { 'Green' } else { 'Yellow' }
+        $rightLines = @(
+            @{ Kind = 'kv'; Label = 'Privilege'; Value = $privValue; ValueColor = $privColor },
+            @{ Kind = 'kv'; Label = 'Dev Mode'; Value = $devValue; ValueColor = 'White' },
+            @{ Kind = 'kv'; Label = 'Symlink Cap'; Value = $symValue; ValueColor = $symColor },
+            @{ Kind = 'kv'; Label = 'Junction /J'; Value = 'OK'; ValueColor = 'Green' },
+            @{ Kind = 'kv'; Label = 'Hardlink /H'; Value = 'OK'; ValueColor = 'Green' },
+            @{ Kind = 'kv'; Label = 'PowerShell'; Value = "PS $($PSVersionTable.PSVersion.Major).$($PSVersionTable.PSVersion.Minor)"; ValueColor = 'White' },
+            @{ Kind = 'sep' },
+            @{ Kind = 'text'; Text = 'NOTES:'; Fg = 'White' }
+        )
         if (-not $caps.CanCreateSymlink) {
-            Write-Host '  [i] Junctions (/J) & Hardlinks (/H) work now. Press [E] for Admin to create Symlinks (/D, File).' -ForegroundColor Yellow
-            Write-Host ''
+            $rightLines += @{ Kind = 'text'; Text = 'Junctions (/J) & Hardlinks (/H) work now.'; Fg = 'Yellow' }
+            $rightLines += @{ Kind = 'text'; Text = 'Press [E] for Admin to create Symlinks.'; Fg = 'Yellow' }
+        } else {
+            $rightLines += @{ Kind = 'text'; Text = 'All mklink modes available.'; Fg = 'Green' }
         }
 
-        for ($i = 0; $i -lt $menuItems.Count; $i++) {
-            $m = $menuItems[$i]
-            $isCur = ($i -eq $cursor)
-            $ptr = if ($isCur) { $g.Ptr } else { ' ' }
-            Write-Host "  $ptr [$($m.Key)] " -NoNewline -ForegroundColor $(if ($isCur) { 'Cyan' } else { 'DarkCyan' })
-            if ($isCur) {
-                Write-Host $m.Title -ForegroundColor White -BackgroundColor DarkBlue
+        $totalLines = [Math]::Max($menuItems.Count + 2, $rightLines.Count + 2)
+        $kvLabelW = 12
+
+        for ($i = 0; $i -lt $totalLines; $i++) {
+            if ($i -eq 0) {
+                Write-Host ($g.TLq + $g.BTop + ' ') -NoNewline -ForegroundColor $leftBorder
+                Write-Host 'ACTIONS' -NoNewline -ForegroundColor Cyan
+                Write-Host (' ' + ($g.BTop * [Math]::Max(0, $leftW - 12)) + $g.TRq) -NoNewline -ForegroundColor $leftBorder
+            } elseif ($i -eq $totalLines - 1) {
+                Write-Host ($g.BLq + ($g.BBottom * [Math]::Max(0, $leftW - 2)) + $g.BRq) -NoNewline -ForegroundColor $leftBorder
+            } elseif (($i - 1) -lt $menuItems.Count) {
+                $m = $menuItems[$i - 1]
+                $isCur = (($i - 1) -eq $cursor)
+                $ptr = if ($isCur) { $g.Ptr } else { ' ' }
+                $keySeg = " $ptr [$($m.Key)] "
+                $avail = [Math]::Max(10, $leftInner - $keySeg.Length)
+                $titleFit = Format-TruncatedText -Text $m.Title -MaxLength $avail
+                $descFit = ''
+                $descRoom = $avail - $titleFit.Length - 3
+                if ($descRoom -ge 8) {
+                    $descFit = Format-TruncatedText -Text " — $($m.Desc)" -MaxLength $descRoom
+                }
+                $trailLen = [Math]::Max(0, $leftInner - $keySeg.Length - $titleFit.Length - $descFit.Length)
+                $trail = ' ' * $trailLen
+
+                Write-Host $g.BLeft -NoNewline -ForegroundColor $leftBorder
+                if ($isCur) {
+                    Write-Host $keySeg -NoNewline -ForegroundColor White -BackgroundColor $highlightBg
+                    Write-Host $titleFit -NoNewline -ForegroundColor White -BackgroundColor $highlightBg
+                    Write-Host ($descFit + $trail) -NoNewline -ForegroundColor Gray -BackgroundColor $highlightBg
+                } else {
+                    Write-Host $keySeg -NoNewline -ForegroundColor DarkCyan
+                    Write-Host $titleFit -NoNewline -ForegroundColor White
+                    Write-Host ($descFit + $trail) -NoNewline -ForegroundColor DarkGray
+                }
+                Write-Host $g.BRight -NoNewline -ForegroundColor $leftBorder
             } else {
-                Write-Host $m.Title -ForegroundColor White
+                Write-Host $g.BLeft -NoNewline -ForegroundColor $leftBorder
+                Write-Host (' ' * $leftInner) -NoNewline
+                Write-Host $g.BRight -NoNewline -ForegroundColor $leftBorder
             }
-            Write-Host "        $($m.Desc)" -ForegroundColor DarkGray
-        }
 
-        Write-Host ''
+            Write-Host ' ' -NoNewline
+
+            if ($i -eq 0) {
+                $rTitle = 'DETAILS & STATUS'
+                Write-Host ($g.TLq + $g.BTop + ' ') -NoNewline -ForegroundColor $rightBorder
+                Write-Host $rTitle -NoNewline -ForegroundColor White
+                Write-Host (' ' + ($g.BTop * [Math]::Max(0, $rightW - 5 - $rTitle.Length)) + $g.TRq) -ForegroundColor $rightBorder
+            } elseif ($i -eq $totalLines - 1) {
+                Write-Host ($g.BLq + ($g.BBottom * [Math]::Max(0, $rightW - 2)) + $g.BRq) -ForegroundColor $rightBorder
+            } else {
+                $rl = $null
+                if (($i - 1) -lt $rightLines.Count) { $rl = $rightLines[$i - 1] }
+
+                Write-Host $g.BLeft -NoNewline -ForegroundColor $rightBorder
+                if ($null -eq $rl) {
+                    Write-Host (' ' * $rightInner) -NoNewline
+                } elseif ($rl.Kind -eq 'sep') {
+                    Write-Host (' ' + ($g.BTop * [Math]::Max(0, $rightInner - 2)) + ' ') -NoNewline -ForegroundColor DarkGray
+                } elseif ($rl.Kind -eq 'kv') {
+                    $valFit = Format-TruncatedText -Text ([string]$rl.Value) -MaxLength ([Math]::Max(0, $rightInner - 2 - $kvLabelW - 3))
+                    $labelSeg = ' ' + ([string]$rl.Label).PadRight($kvLabelW) + ' : '
+                    Write-Host $labelSeg -NoNewline -ForegroundColor Gray
+                    Write-Host $valFit -NoNewline -ForegroundColor $rl.ValueColor
+                    $usedLen = $labelSeg.Length + $valFit.Length
+                    if ($usedLen -lt $rightInner) { Write-Host (' ' * ($rightInner - $usedLen)) -NoNewline }
+                } else {
+                    $fit = Format-TruncatedText -Text ([string]$rl.Text) -MaxLength ([Math]::Max(0, $rightInner - 2))
+                    $line = ' ' + $fit
+                    if ($line.Length -lt $rightInner) { $line = $line + (' ' * ($rightInner - $line.Length)) }
+                    Write-Host $line -NoNewline -ForegroundColor $rl.Fg
+                }
+                Write-Host $g.BRight -ForegroundColor $rightBorder
+            }
+        }
         $elevHint = if (-not $caps.IsAdministrator) { '[E] Elevate Admin  ' } else { '' }
         Write-TuiFooter -HintText "[Up/Dn] Navigate  [Enter / 1-6] Open  $elevHint[R] Refresh  [Q] Quit"
 

@@ -16,7 +16,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tests\Run-Tests.ps1
 2. **Module Imports:** Loads all 6 modules in dependency order under `Set-StrictMode -Version Latest`.
 3. **Pre-Flight Validation & Dry-Runs:** Validates command formatting (`/J`, `/D`, `/H`, File Symlink), rejects invalid target types (Junction -> file, Hardlink -> directory, self-links, UNC Junctions), verifies `-WhatIfMode` dry-runs, and confirms `Remove-MklinkEntrySafe` refuses to delete regular files or folders.
 4. **Live NTFS Sandbox Integration:** On standard Windows sessions and GitHub Actions CI (`windows-latest`), creates real Directory Junctions (`/J`) and File Hardlinks (`/H`) via native `mklink`, verifies Win32 hardlink counts (`NumberOfLinks == 2`), detects dangling links with `-BrokenOnly`, repairs them with `Repair-MklinkTarget`, proves target contents survive unlinking 100% intact, and restores links from JSON manifests.
-5. **Config & Theme Helpers:** Verifies isolated `settings.json` persistence, manifest serialization, and TUI truncation/badge helpers.
+5. **Config & Theme Helpers:** Verifies isolated modular `config/app.ini` persistence, manifest serialization, and TUI truncation/badge helpers.
 
 ## GitHub Actions Workflows
 

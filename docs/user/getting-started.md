@@ -30,6 +30,6 @@ The top header immediately displays your capability badge:
 
 | Purpose | Path |
 | --- | --- |
-| User Preferences (`settings.json`) | `%APPDATA%\HELIX Origin\Windows MKLink TUI\settings.json` |
+| User Preferences (`config/app.ini`) | Project-root `config\app.ini` (legacy AppData `settings.json` read as fallback) |
 | Link Manifest Backups | `%LOCALAPPDATA%\HELIX Origin\Windows MKLink TUI\Backups\` |
 | Logs | `%LOCALAPPDATA%\HELIX Origin\Windows MKLink TUI\Logs\` |

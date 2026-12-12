@@ -1,5 +1,87 @@
 Set-StrictMode -Version Latest
 
+<#
+    Modular config (HELIX TUI standard): project-root `config/` folder with
+    `app.ini` ([app] section, hand-editable). Runtime data (backups/logs)
+    stays in AppData. A legacy settings.json in the AppData config dir is
+    still read as a fallback under app.ini values.
+#>
+
+function Get-MklinkConfigRoot {
+    [CmdletBinding()]
+    param([string]$RepoRoot = '')
+
+    if ($RepoRoot) {
+        return (Join-Path $RepoRoot 'config')
+    }
+    $moduleDir = $PSScriptRoot
+    $repoDir = Split-Path -Parent (Split-Path -Parent $moduleDir)
+    return (Join-Path $repoDir 'config')
+}
+
+function Read-MklinkIniFile {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Path
+    )
+
+    $sections = @{}
+    if (-not (Test-Path -LiteralPath $Path)) { return $sections }
+
+    $currentSection = ''
+    $sections[$currentSection] = @{}
+    foreach ($rawLine in (Get-Content -LiteralPath $Path)) {
+        $line = $rawLine.Trim()
+        if (-not $line -or $line.StartsWith(';') -or $line.StartsWith('#')) { continue }
+        if ($line -match '^\[(.+)\]$') {
+            $currentSection = $Matches[1].Trim()
+            if (-not $sections.ContainsKey($currentSection)) {
+                $sections[$currentSection] = @{}
+            }
+            continue
+        }
+        $eqIndex = $line.IndexOf('=')
+        if ($eqIndex -lt 1) { continue }
+        $key = $line.Substring(0, $eqIndex).Trim()
+        $value = $line.Substring($eqIndex + 1).Trim()
+        $sections[$currentSection][$key] = $value
+    }
+    return $sections
+}
+
+function Write-MklinkIniFile {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Path,
+        [Parameter(Mandatory = $true)]
+        [object]$Sections
+    )
+
+    $lines = New-Object System.Collections.Generic.List[string]
+    foreach ($sectionName in $Sections.Keys) {
+        if ($sectionName) {
+            $lines.Add("[$sectionName]")
+        }
+        $section = $Sections[$sectionName]
+        foreach ($key in $section.Keys) {
+            $lines.Add("$key=$($section[$key])")
+        }
+        if ($sectionName) { $lines.Add('') }
+    }
+    $parentDir = Split-Path -Parent $Path
+    if ($parentDir -and -not (Test-Path -LiteralPath $parentDir)) {
+        $null = New-Item -ItemType Directory -Path $parentDir -Force
+    }
+    Set-Content -LiteralPath $Path -Value $lines.ToArray() -Encoding UTF8
+}
+
+function ConvertTo-MklinkBool {
+    param([AllowEmptyString()][string]$Value = '')
+    return ($Value -in @('true', 'yes', 'on', '1'))
+}
+
 function Get-MklinkAppMeta {
     [CmdletBinding()]
     param()
@@ -62,28 +144,54 @@ function Get-DefaultMklinkSettings {
 
 function Get-MklinkSettings {
     [CmdletBinding()]
-    param()
+    param([string]$ConfigRoot = '')
 
     $defaults = Get-DefaultMklinkSettings
-    $dirs = Get-MklinkAppDirs
-    try {
-        if (-not (Test-Path -LiteralPath $dirs.SettingsFile -ErrorAction SilentlyContinue)) {
-            return $defaults
-        }
-    } catch {
-        return $defaults
-    }
 
+    # Legacy fallback: settings.json in the AppData config dir.
     try {
-        $raw = Get-Content -LiteralPath $dirs.SettingsFile -Raw -Encoding UTF8 | ConvertFrom-Json
-        foreach ($prop in $defaults.PSObject.Properties) {
-            if ($null -ne $raw.PSObject.Properties[$prop.Name]) {
-                $defaults.($prop.Name) = $raw.($prop.Name)
+        $dirs = Get-MklinkAppDirs
+        if (Test-Path -LiteralPath $dirs.SettingsFile -ErrorAction SilentlyContinue) {
+            $raw = Get-Content -LiteralPath $dirs.SettingsFile -Raw -Encoding UTF8 | ConvertFrom-Json
+            foreach ($prop in $defaults.PSObject.Properties) {
+                if ($null -ne $raw.PSObject.Properties[$prop.Name]) {
+                    $defaults.($prop.Name) = $raw.($prop.Name)
+                }
             }
         }
     } catch {
-        # Fallback cleanly to defaults if settings JSON is corrupt
+        # Fallback cleanly to defaults if legacy settings JSON is corrupt
     }
+
+    # Project-root modular INI wins.
+    $iniPath = $null
+    if ($ConfigRoot -and (Split-Path -Leaf $ConfigRoot) -eq 'config') {
+        $iniPath = Join-Path $ConfigRoot 'app.ini'
+    } else {
+        $iniPath = Join-Path (Get-MklinkConfigRoot -RepoRoot $ConfigRoot) 'app.ini'
+    }
+    if (Test-Path -LiteralPath $iniPath) {
+        try {
+            $sections = Read-MklinkIniFile -Path $iniPath
+            $appSection = @{}
+            if ($sections.ContainsKey('app')) { $appSection = $sections['app'] }
+            foreach ($prop in $defaults.PSObject.Properties) {
+                if ($appSection.ContainsKey($prop.Name)) {
+                    if ($prop.Name -eq 'ScanRecursiveMaxDepth') {
+                        $parsedDepth = 0
+                        if ([int]::TryParse($appSection[$prop.Name], [ref]$parsedDepth)) {
+                            $defaults.($prop.Name) = $parsedDepth
+                        }
+                    } else {
+                        $defaults.($prop.Name) = ConvertTo-MklinkBool $appSection[$prop.Name]
+                    }
+                }
+            }
+        } catch {
+            # Fall back to defaults/legacy values on INI parse issues.
+        }
+    }
+
     return $defaults
 }
 
@@ -91,15 +199,38 @@ function Save-MklinkSettings {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)]
-        [psobject]$Settings
+        [psobject]$Settings,
+        [string]$ConfigRoot = ''
     )
 
-    $dirs = Get-MklinkAppDirs
-    $json = $Settings | ConvertTo-Json -Depth 4
-    Set-Content -LiteralPath $dirs.SettingsFile -Value $json -Encoding UTF8
+    $iniPath = $null
+    if ($ConfigRoot -and (Split-Path -Leaf $ConfigRoot) -eq 'config') {
+        $iniPath = Join-Path $ConfigRoot 'app.ini'
+    } else {
+        $iniPath = Join-Path (Get-MklinkConfigRoot -RepoRoot $ConfigRoot) 'app.ini'
+    }
+
+    $boolText = {
+        param([bool]$Value)
+        if ($Value) { return 'true' } else { return 'false' }
+    }
+
+    $section = @{}
+    foreach ($prop in $Settings.PSObject.Properties) {
+        if ($prop.Name -eq 'ScanRecursiveMaxDepth') {
+            $section[$prop.Name] = [string]$prop.Value
+        } else {
+            $section[$prop.Name] = (& $boolText ([bool]$prop.Value))
+        }
+    }
+    Write-MklinkIniFile -Path $iniPath -Sections @{ 'app' = $section }
 }
 
 Export-ModuleMember -Function @(
+    'Get-MklinkConfigRoot',
+    'Read-MklinkIniFile',
+    'Write-MklinkIniFile',
+    'ConvertTo-MklinkBool',
     'Get-MklinkAppMeta',
     'Get-MklinkAppDirs',
     'Get-DefaultMklinkSettings',

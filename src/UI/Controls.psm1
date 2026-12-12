@@ -155,18 +155,54 @@ function Invoke-TuiMultiSelectList {
 
         Write-TuiHeader -ViewTitle $ViewTitle -Capabilities $Capabilities
 
-        # Summary + Filter bar
-        $filterDisplay = if ($inSearch) { "/ $filterText" + '_' } elseif ($filterText) { "Filter: '$filterText'" } else { 'Filter: (press /)' }
-        Write-Host ("  Items: $($filteredIdx.Count)/$($Items.Count)  |  Selected: $($selectedSet.Count)  |  $filterDisplay") -ForegroundColor DarkGray
-        Write-Host (' ' + ($g.H * ($dim.Width - 2))) -ForegroundColor DarkGray
+        # Two-pane layout: list panel (left, sky border) + details/status
+        # panel (right, gray border) with compact selection progress.
+        $leftW = [Math]::Max(32, [Math]::Min(56, [Math]::Floor($dim.Width * 0.44)))
+        $rightW = [Math]::Max(24, $dim.Width - $leftW - 1)
+        $leftInner = [Math]::Max(1, $leftW - 2)
+        $rightInner = [Math]::Max(1, $rightW - 2)
+        $leftBorder = [ConsoleColor]::Cyan
+        $rightBorder = [ConsoleColor]::Gray
+        $highlightBg = [ConsoleColor]::DarkBlue
+        $end = [Math]::Min($filteredIdx.Count, $scroll + $pageSize)
 
-        if ($filteredIdx.Count -eq 0) {
-            Write-Host ''
-            Write-Host '  (No items match the current view or filter.)' -ForegroundColor DarkGray
-            for ($p = 2; $p -lt $pageSize; $p++) { Write-Host '' }
-        } else {
-            $end = [Math]::Min($filteredIdx.Count, $scroll + $pageSize)
-            for ($v = $scroll; $v -lt $end; $v++) {
+        $filterDisplay = if ($inSearch) { "/ $filterText" + '_' } elseif ($filterText) { "Filter: '$filterText'" } else { 'Filter: (press /)' }
+        $detailLines = @()
+        if ($filteredIdx.Count -gt 0 -and $FormatDetail) {
+            $detailText = & $FormatDetail $Items[$filteredIdx[$cursor]]
+            $detailLines = @($detailText -split '\|' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+        }
+        if ($detailLines.Count -eq 0) { $detailLines = @('No item highlighted.') }
+        $percent = 0
+        if ($filteredIdx.Count -gt 0) { $percent = [int][Math]::Round(100 * $selectedSet.Count / $filteredIdx.Count) }
+        $filterVal = if ($filterText) { $filterText } else { '(none)' }
+        if ($inSearch) { $filterVal = "$filterText (typing)" }
+
+        $rightLines = @()
+        foreach ($seg in $detailLines) { $rightLines += @{ Kind = 'text'; Text = $seg; Fg = 'Gray' } }
+        $rightLines += @{ Kind = 'sep' }
+        $rightLines += @{ Kind = 'kv'; Label = 'Selected'; Value = [string]$selectedSet.Count }
+        $rightLines += @{ Kind = 'kv'; Label = 'Visible'; Value = "$($filteredIdx.Count)/$($Items.Count)" }
+        $rightLines += @{ Kind = 'kv'; Label = 'Filter'; Value = $filterVal }
+        $rightLines += @{ Kind = 'sep' }
+        $rightLines += @{ Kind = 'text'; Text = 'COMPACT PROGRESS:'; Fg = 'White' }
+        $rightLines += @{ Kind = 'text'; Text = 'Selected items'; Fg = 'Gray' }
+        $rightLines += @{ Kind = 'progress'; Percent = $percent }
+
+        $totalLines = [Math]::Max($pageSize + 2, $rightLines.Count + 2)
+        $leftTitle = Format-TruncatedText -Text $ViewTitle -MaxLength ([Math]::Max(0, $leftW - 6))
+        $kvLabelW = 10
+
+        for ($i = 0; $i -lt $totalLines; $i++) {
+            # Left pane segment
+            if ($i -eq 0) {
+                Write-Host ($g.TLq + $g.BTop + ' ') -NoNewline -ForegroundColor $leftBorder
+                Write-Host $leftTitle -NoNewline -ForegroundColor Cyan
+                Write-Host (' ' + ($g.BTop * [Math]::Max(0, $leftW - 5 - $leftTitle.Length)) + $g.TRq) -NoNewline -ForegroundColor $leftBorder
+            } elseif ($i -eq $totalLines - 1) {
+                Write-Host ($g.BLq + ($g.BBottom * [Math]::Max(0, $leftW - 2)) + $g.BRq) -NoNewline -ForegroundColor $leftBorder
+            } elseif ($i -le $pageSize -and ($scroll + $i - 1) -lt $end) {
+                $v = $scroll + $i - 1
                 $origIdx = $filteredIdx[$v]
                 $item = $Items[$origIdx]
                 $row = & $FormatRow $item
@@ -176,32 +212,79 @@ function Invoke-TuiMultiSelectList {
                 $ptr = if ($isCur) { $g.Ptr } else { ' ' }
                 $box = if ($isSel) { "[$($g.Chk)]" } else { "[$($g.Unch)]" }
                 $badgeStr = ($row.Badge).PadRight(10)
-                $avail = [Math]::Max(16, $dim.Width - 21)
+                $prefixLen = 8 + $badgeStr.Length
+                $avail = [Math]::Max(8, $leftInner - $prefixLen)
                 $label = Format-TruncatedText -Text $row.Label -MaxLength $avail -FromLeft:([bool]$row.TruncateLeft)
+                $trailLen = [Math]::Max(0, $leftInner - $prefixLen - $label.Length)
+                $trail = ' ' * $trailLen
+                $boxColor = if ($isSel) { 'Green' } elseif ($isCur) { 'White' } else { 'Gray' }
 
-                Write-Host " $ptr $box " -NoNewline -ForegroundColor $(if ($isCur) { 'Cyan' } elseif ($isSel) { 'Green' } else { 'Gray' })
-                Write-Host $badgeStr -NoNewline -ForegroundColor $row.BadgeColor
-                Write-Host ' ' -NoNewline
+                Write-Host $g.BLeft -NoNewline -ForegroundColor $leftBorder
                 if ($isCur) {
-                    Write-Host $label -ForegroundColor White -BackgroundColor DarkBlue
+                    Write-Host " $ptr $box " -NoNewline -ForegroundColor $boxColor -BackgroundColor $highlightBg
+                    Write-Host "$badgeStr " -NoNewline -ForegroundColor $row.BadgeColor -BackgroundColor $highlightBg
+                    Write-Host ($label + $trail) -NoNewline -ForegroundColor White -BackgroundColor $highlightBg
                 } else {
-                    Write-Host $label -ForegroundColor White
+                    Write-Host " $ptr $box " -NoNewline -ForegroundColor $boxColor
+                    Write-Host "$badgeStr " -NoNewline -ForegroundColor $row.BadgeColor
+                    Write-Host ($label + $trail) -NoNewline -ForegroundColor White
                 }
+                Write-Host $g.BRight -NoNewline -ForegroundColor $leftBorder
+            } else {
+                Write-Host $g.BLeft -NoNewline -ForegroundColor $leftBorder
+                Write-Host (' ' * $leftInner) -NoNewline
+                Write-Host $g.BRight -NoNewline -ForegroundColor $leftBorder
             }
-            for ($p = ($end - $scroll); $p -lt $pageSize; $p++) { Write-Host '' }
+
+            Write-Host ' ' -NoNewline
+
+            # Right pane segment
+            if ($i -eq 0) {
+                $rTitle = 'DETAILS & STATUS'
+                Write-Host ($g.TLq + $g.BTop + ' ') -NoNewline -ForegroundColor $rightBorder
+                Write-Host $rTitle -NoNewline -ForegroundColor White
+                Write-Host (' ' + ($g.BTop * [Math]::Max(0, $rightW - 5 - $rTitle.Length)) + $g.TRq) -ForegroundColor $rightBorder
+            } elseif ($i -eq $totalLines - 1) {
+                Write-Host ($g.BLq + ($g.BBottom * [Math]::Max(0, $rightW - 2)) + $g.BRq) -ForegroundColor $rightBorder
+            } else {
+                $rl = $null
+                if (($i - 1) -lt $rightLines.Count) { $rl = $rightLines[$i - 1] }
+
+                Write-Host $g.BLeft -NoNewline -ForegroundColor $rightBorder
+                if ($null -eq $rl) {
+                    Write-Host (' ' * $rightInner) -NoNewline
+                } elseif ($rl.Kind -eq 'sep') {
+                    Write-Host (' ' + ($g.BTop * [Math]::Max(0, $rightInner - 2)) + ' ') -NoNewline -ForegroundColor DarkGray
+                } elseif ($rl.Kind -eq 'kv') {
+                    $valFit = Format-TruncatedText -Text ([string]$rl.Value) -MaxLength ([Math]::Max(0, $rightInner - 2 - $kvLabelW - 3))
+                    $labelSeg = ' ' + ([string]$rl.Label).PadRight($kvLabelW) + ' : '
+                    Write-Host $labelSeg -NoNewline -ForegroundColor Gray
+                    Write-Host $valFit -NoNewline -ForegroundColor White
+                    $usedLen = $labelSeg.Length + $valFit.Length
+                    if ($usedLen -lt $rightInner) { Write-Host (' ' * ($rightInner - $usedLen)) -NoNewline }
+                } elseif ($rl.Kind -eq 'progress') {
+                    $pct = [int]$rl.Percent
+                    $pctText = ("$pct%").PadLeft(4)
+                    $barW = [Math]::Max(4, $rightInner - 9)
+                    $filled = [int][Math]::Round($barW * $pct / 100)
+                    Write-Host ' [' -NoNewline -ForegroundColor Gray
+                    if ($filled -gt 0) { Write-Host ($g.BarFull * $filled) -NoNewline -ForegroundColor White }
+                    if ($filled -lt $barW) { Write-Host ($g.BarEmpty * ($barW - $filled)) -NoNewline -ForegroundColor DarkGray }
+                    Write-Host ('] ' + $pctText) -NoNewline -ForegroundColor Green
+                    $usedLen = 2 + $barW + 2 + $pctText.Length
+                    $padLen = [Math]::Max(1, $rightInner - $usedLen)
+                    Write-Host (' ' * $padLen) -NoNewline
+                } else {
+                    $fit = Format-TruncatedText -Text ([string]$rl.Text) -MaxLength ([Math]::Max(0, $rightInner - 2))
+                    $line = ' ' + $fit
+                    if ($line.Length -lt $rightInner) { $line = $line + (' ' * ($rightInner - $line.Length)) }
+                    Write-Host $line -NoNewline -ForegroundColor $rl.Fg
+                }
+                Write-Host $g.BRight -ForegroundColor $rightBorder
+            }
         }
 
-        # Detail bar for highlighted item
-        Write-Host (' ' + ($g.H * ($dim.Width - 2))) -ForegroundColor DarkGray
-        if ($filteredIdx.Count -gt 0 -and $FormatDetail) {
-            $curItem = $Items[$filteredIdx[$cursor]]
-            $detail = & $FormatDetail $curItem
-            Write-Host ('  ' + (Format-TruncatedText -Text $detail -MaxLength ($dim.Width - 4))) -ForegroundColor Gray
-        } else {
-            Write-Host ''
-        }
-
-        $hints = "[Up/Dn] Move  [Space] Toggle  [A/N] All/None  [/] Filter  [Enter] $PrimaryActionLabel"
+        $hints = "[Up/Dn] Move  [Left/Right] Page  [Space] Toggle  [A/N] All/None  [/] Filter  [Enter] $PrimaryActionLabel"
         if ($ExtraHints) { $hints += "  $ExtraHints" }
         $hints += '  [Esc] Back'
         Write-TuiFooter -HintText $hints
@@ -227,8 +310,10 @@ function Invoke-TuiMultiSelectList {
         switch ($k.Key) {
             ([ConsoleKey]::UpArrow)   { if ($cursor -gt 0) { $cursor-- } }
             ([ConsoleKey]::DownArrow) { if ($cursor -lt ($filteredIdx.Count - 1)) { $cursor++ } }
-            ([ConsoleKey]::PageUp)    { $cursor = [Math]::Max(0, $cursor - $pageSize) }
-            ([ConsoleKey]::PageDown)  { $cursor = [Math]::Min([Math]::Max(0, $filteredIdx.Count - 1), $cursor + $pageSize) }
+            ([ConsoleKey]::PageUp)     { $cursor = [Math]::Max(0, $cursor - $pageSize) }
+            ([ConsoleKey]::PageDown)   { $cursor = [Math]::Min([Math]::Max(0, $filteredIdx.Count - 1), $cursor + $pageSize) }
+            ([ConsoleKey]::LeftArrow)  { $cursor = [Math]::Max(0, $cursor - $pageSize) }
+            ([ConsoleKey]::RightArrow) { $cursor = [Math]::Min([Math]::Max(0, $filteredIdx.Count - 1), $cursor + $pageSize) }
             ([ConsoleKey]::Home)      { $cursor = 0 }
             ([ConsoleKey]::End)       { $cursor = [Math]::Max(0, $filteredIdx.Count - 1) }
             ([ConsoleKey]::Spacebar)  {
