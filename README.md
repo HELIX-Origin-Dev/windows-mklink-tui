@@ -88,7 +88,9 @@ windows-mklink-tui/
 │       ├── Controls.psm1         # Keyboard reader, multi-select list, WinForms file/folder pickers
 │       └── Views.psm1            # Dashboard and 6 interactive views
 ├── tests/
-│   └── Run-Tests.ps1             # Real NTFS sandbox test suite (PS 5.1 & PS 7+)
+│   ├── Run-Tests.ps1             # Modular test runner (-Filter targeted runs, -ListSuites)
+│   ├── _harness.ps1              # Shared Assert-Test harness + module pre-imports
+│   └── *.Tests.ps1               # Per-area suites (AST, imports, filesystem links, Theme)
 └── docs/                         # Modular mdBook documentation site
 ```
 
@@ -99,6 +101,9 @@ windows-mklink-tui/
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\Run-Tests.ps1
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\tests\Run-Tests.ps1
+
+# Targeted suites only
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\tests\Run-Tests.ps1 -Filter FilesystemLinks
 ```
 
 ---
