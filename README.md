@@ -91,7 +91,7 @@ windows-mklink-tui/
 │   ├── Run-Tests.ps1             # Modular test runner (-Filter targeted runs, -ListSuites)
 │   ├── _harness.ps1              # Shared Assert-Test harness + module pre-imports
 │   └── *.Tests.ps1               # Per-area suites (AST, imports, filesystem links, Theme)
-└── docs/                         # Modular mdBook documentation site
+└── portal/                       # Obsidian-theme documentation site (source in portal/_docs/)
 ```
 
 ---

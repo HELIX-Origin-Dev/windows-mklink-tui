@@ -1,5 +1,7 @@
 # Local build & mdBook output
-book/
+# Obsidian portal build output
+portal/_site/
+portal/data/*.json
 dist/
 build/
 
