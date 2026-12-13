@@ -29,6 +29,23 @@ weight: 4
 | `-WhatIf` | Switch | Simulates changes without modifying the filesystem. |
 | `-Json` | Switch | Formats CLI output as JSON. |
 
+```mermaid
+flowchart LR
+    Op{"Operation switch"} -->|"-Create"| Preflight["Pre-flight validation<br/>(type, privilege, target)"]
+    Preflight --> Link["mklink execute<br/>(-ForceReplace semantics)"]
+    Op -->|"-ScanFolder"| Scan["Recursive scan<br/>(loop-safe, optional hardlinks)"]
+    Scan --> Filter{"-BrokenOnly?"}
+    Filter -->|yes| Broken["Broken links only"]
+    Filter -->|no| All["All discovered links"]
+    Op -->|"-Inspect"| Inspect["Type, resolution,<br/>hardlink siblings"]
+    Op -->|"-RemoveLink / -Retarget"| Safe["Safe unlink /<br/>rollback-safe retarget"]
+    Op -->|"-ExportManifest / -RestoreManifest"| Manifest["JSON manifest<br/>backup / restore"]
+    Scan -.->|"-ExportManifest"| Manifest
+```
+
+> [!TIP]
+> Every mutating switch accepts `-WhatIf` (preview only, nothing on disk changes) and `-Json` (structured output). Preview first with `-WhatIf`, then run for real — the same pre-flight checks gate both paths.
+
 ## Examples
 
 ```powershell

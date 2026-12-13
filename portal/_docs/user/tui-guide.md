@@ -18,6 +18,18 @@ The TUI uses the two-pane layout shared by HELIX Origin console tools (future HE
 
 Borders use rounded line glyphs in UTF-8 and solid block elements in OEM codepages so they render as solid lines in every console font; the Start scripts/launchers force UTF-8 output.
 
+```mermaid
+flowchart TD
+    Dash["Dashboard"] --> Create["[1] Create Link wizard<br/>pre-flight + live preview"]
+    Dash --> Scan["[2] Scan & Manage<br/>filter, retarget, export, unlink"]
+    Dash --> Broken["[3] Broken Links Audit<br/>repair or bulk-clean"]
+    Dash --> Inspect["[4] Inspect Path<br/>reparse tag, hardlink siblings"]
+    Dash --> Manifests["[5] Link Manifests<br/>backup + restore"]
+    Dash --> Settings["[6] Settings & Capabilities<br/>Admin / Developer Mode"]
+    Scan -->|"Enter"| Unlink["Safe unlink<br/>(confirmation)"]
+    Scan -->|"R / E"| RepairExport["Retarget / export manifest"]
+```
+
 ## Multi-Select List Controls
 
 | Key | Action |
