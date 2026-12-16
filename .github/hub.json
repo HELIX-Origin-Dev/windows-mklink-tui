@@ -1,7 +1,7 @@
 {
   "exclude": false,
   "display_name": "Windows MKLink TUI",
-  "category": "Windows System TUI",
+  "category": "Windows Tools",
   "fallback_description": "Compact PowerShell 5.1 & 7+ TUI and CLI for native Windows mklink (Symlinks, Junctions, Hardlinks) with pre-flight NTFS validation, safe unlinking, and JSON manifests.",
   "featured": false,
   "docs_title": "Windows MKLink TUI Docs",
@@ -10,6 +10,18 @@
   "icon_light": ".github/branding/logo/png/windows-mklink-tui-256x256-light.png",
   "preview_image": ".github/branding/social/github-social-preview-1280x640-dark.png",
   "preview_image_light": ".github/branding/social/github-social-preview-1280x640-light.png",
-  "platforms": ["Windows", "PowerShell 5.1", "PowerShell 7+"],
-  "topics": ["helix-origin", "windows", "powershell", "tui", "mklink", "symlinks", "ntfs"]
+  "platforms": [
+    "Windows",
+    "PowerShell 5.1",
+    "PowerShell 7+"
+  ],
+  "topics": [
+    "helix-origin",
+    "windows",
+    "powershell",
+    "tui",
+    "mklink",
+    "symlinks",
+    "ntfs"
+  ]
 }
