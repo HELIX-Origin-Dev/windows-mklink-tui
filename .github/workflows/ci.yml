@@ -19,7 +19,7 @@ jobs:
   cross-platform:
     uses: HELIX-Origin-Dev/helix-test-lab/.github/workflows/test-matrix.yml@main
     with:
-      repository: HELIX-Origin-Dev/windows-mklink-tui
+      repository: ${{ github.repository }}
       ref: ${{ github.sha }}
       profile: powershell
       smoke_command: '{shell} -NoProfile -ExecutionPolicy Bypass -File Start-MklinkTui.ps1 -Inspect "%SystemRoot%" -Json'
