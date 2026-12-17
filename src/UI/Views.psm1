@@ -1,17 +1,23 @@
 ﻿Set-StrictMode -Version Latest
 
+# Views.psm1 — screen logic on the shared three-pane frame (Frame.psm1).
+# View logic, key handling, and flows are preserved from the pre-three-pane
+# version; rendering goes through Draw-ThreePane (left actions/list,
+# DETAILS & STATUS right, CONSOLE tail below, framed bottom bar).
+
 function Show-PauseMessage {
     param(
         [string]$Message,
         [ConsoleColor]$Color = 'Green',
         [string]$Detail = ''
     )
-    Write-Host ''
-    Write-Host "  $Message" -ForegroundColor $Color
-    if ($Detail) {
-        Write-Host "  $Detail" -ForegroundColor DarkGray
-    }
-    Write-Host '  Press any key to continue...' -ForegroundColor DarkGray
+    Add-TuiConsoleLine -Line $Message
+    $detailLines = @($Message)
+    if ($Detail) { $detailLines += $Detail }
+    $detailLines += @('', 'Press any key to continue...')
+    $null = Draw-ThreePane -Key "pause|$Message" -Title 'Windows MKLink TUI' -LeftTitle 'MESSAGE' `
+        -LeftLines @('Press any key to continue...') -DetailLines $detailLines `
+        -BottomLeft 'Press any key to continue' -BottomRight 'Message'
     $null = Read-TuiKey
 }
 
@@ -38,25 +44,6 @@ function Show-CreateLinkWizardView {
         $selectedType = $linkTypes[$typeIdx]
         $isDirType = ($selectedType.Id -in @('Junction', 'DirSymlink'))
 
-        Write-TuiHeader -ViewTitle 'Create Link — Native mklink Wizard' -Capabilities $Capabilities
-        Write-Host ''
-
-        Write-Host '  [1] Link Type  : ' -NoNewline -ForegroundColor Cyan
-        Write-Host $selectedType.Label -ForegroundColor White
-        Write-Host "                   $($selectedType.Note)" -ForegroundColor DarkGray
-        Write-Host ''
-
-        Write-Host '  [2] Link Path  : ' -NoNewline -ForegroundColor Cyan
-        Write-Host $(if ($linkPath) { $linkPath } else { '(not set — new link location to create)' }) -ForegroundColor $(if ($linkPath) { 'White' } else { 'DarkGray' })
-
-        Write-Host '  [3] Target Path: ' -NoNewline -ForegroundColor Cyan
-        Write-Host $(if ($targetPath) { $targetPath } else { '(not set — existing destination file or folder)' }) -ForegroundColor $(if ($targetPath) { 'White' } else { 'DarkGray' })
-
-        Write-Host '  [4] Replace Existing Link: ' -NoNewline -ForegroundColor Cyan
-        Write-Host $(if ($forceReplace) { 'YES (links only; never regular files/folders)' } else { 'NO' }) -ForegroundColor $(if ($forceReplace) { 'Yellow' } else { 'Gray' })
-        Write-Host ''
-
-        # Live Pre-flight Check & Native Command Preview
         $pre = $null
         if ($linkPath -and $targetPath) {
             $pre = Test-MklinkPreconditions `
@@ -66,28 +53,42 @@ function Show-CreateLinkWizardView {
                 -Capabilities $Capabilities `
                 -RequireExistingTarget:([bool]$Settings.RequireExistingTarget) `
                 -AllowReplaceExistingLink:$forceReplace
+        }
 
-            Write-Host '  Command Preview:' -ForegroundColor DarkCyan
-            Write-Host "    $($pre.MklinkCommandPreview)" -ForegroundColor Yellow
-            Write-Host ''
+        $leftLines = @(
+            "[1] Link Type: $($selectedType.Label)",
+            "    $($selectedType.Note)",
+            '',
+            "[2] Link Path: $(if ($linkPath) { $linkPath } else { '(not set — new link location to create)' })",
+            "[3] Target Path: $(if ($targetPath) { $targetPath } else { '(not set — existing destination file or folder)' })",
+            "[4] Replace Existing Link: $(if ($forceReplace) { 'YES (links only; never regular files/folders)' } else { 'NO' })"
+        )
 
+        $detailLines = @()
+        if ($pre) {
+            $detailLines += 'Command Preview:'
+            $detailLines += $pre.MklinkCommandPreview
+            $detailLines += ''
             if ($pre.CanCreate) {
-                Write-Host '  Pre-flight: [READY] All Windows/NTFS preconditions satisfied.' -ForegroundColor Green
+                $detailLines += 'Pre-flight: [READY] All Windows/NTFS preconditions satisfied.'
             } else {
-                Write-Host '  Pre-flight: [BLOCKED]' -ForegroundColor Red
+                $detailLines += 'Pre-flight: [BLOCKED]'
                 foreach ($e in $pre.Errors) {
-                    Write-Host "    - $e" -ForegroundColor Red
+                    $detailLines += "  - $e"
                 }
             }
             foreach ($w in $pre.Warnings) {
-                Write-Host "    ! $w" -ForegroundColor Yellow
+                $detailLines += "  ! $w"
             }
         } else {
-            Write-Host '  Fill in Link Path [2] and Target Path [3] to run pre-flight checks.' -ForegroundColor DarkGray
+            $detailLines += 'Fill in Link Path [2] and Target Path [3] to run pre-flight checks.'
         }
 
-        Write-Host ''
-        Write-TuiFooter -HintText '[1] Cycle Type  [2] Set Link  [3] Set Target  [B] Browse Target  [4] Toggle Replace  [C] Create  [Esc] Back'
+        $null = Draw-ThreePane -Key 'wizard' -Title 'Create Link — Native mklink Wizard' `
+            -RightText (Get-TuiRightText -Capabilities $Capabilities) -LeftTitle 'LINK DETAILS' `
+            -LeftLines $leftLines -DetailLines $detailLines `
+            -BottomLeft '[1] Cycle Type  [2] Set Link  [3] Set Target  [B] Browse Target  [4] Toggle Replace  [C] Create  [Esc] Back' `
+            -BottomRight 'Create Link'
 
         $k = Read-TuiKey
         if ($k.Key -eq [ConsoleKey]::Escape -or $k.Key -eq [ConsoleKey]::Q) { return }
@@ -173,13 +174,11 @@ function Show-ScanAndManageLinksView {
     )
 
     $titleBase = if ($BrokenOnlyMode) { 'Broken Links Audit & Repair' } else { 'Scan & Manage Links' }
-    Write-TuiHeader -ViewTitle $titleBase -Capabilities $Capabilities
-    Write-Host ''
-    Write-Host '  Choose folder to scan for Symlinks, Junctions, and Hardlinks:' -ForegroundColor White
-    Write-Host '    [1] Open native Windows Folder Picker dialog' -ForegroundColor Cyan
-    Write-Host '    [2] Type or paste a folder path manually' -ForegroundColor Cyan
-    Write-Host ''
-    Write-TuiFooter -HintText '[1] Browse Folder  [2] Type Path  [Esc] Back'
+    $null = Draw-ThreePane -Key 'scan-choose' -Title $titleBase `
+        -RightText (Get-TuiRightText -Capabilities $Capabilities) -LeftTitle 'SCAN SOURCE' `
+        -LeftLines @('[1] Open native Windows Folder Picker dialog', '[2] Type or paste a folder path manually') `
+        -DetailLines @('Choose folder to scan for Symlinks, Junctions, and Hardlinks:', '', "Root will be scanned recursively (max depth $($Settings.ScanRecursiveMaxDepth)).") `
+        -BottomLeft '[1] Browse Folder  [2] Type Path  [Esc] Back' -BottomRight $titleBase
 
     $k = Read-TuiKey
     $scanRoot = $null
@@ -202,9 +201,11 @@ function Show-ScanAndManageLinksView {
     $g = Get-TuiGlyphs
 
     while ($true) {
-        Write-TuiHeader -ViewTitle "$titleBase — Scanning..." -Capabilities $Capabilities
-        Write-Host ''
-        Write-Host "  Scanning $scanRoot (max depth $($Settings.ScanRecursiveMaxDepth), hardlinks=$includeHardlinks)..." -ForegroundColor Cyan
+        $null = Draw-ThreePane -Key 'scan-progress' -Title "$titleBase — Scanning..." `
+            -RightText (Get-TuiRightText -Capabilities $Capabilities) -LeftTitle 'SCAN SOURCE' `
+            -LeftLines @('Scanning...', $scanRoot) `
+            -DetailLines @("Scanning $scanRoot (max depth $($Settings.ScanRecursiveMaxDepth), hardlinks=$includeHardlinks)...") `
+            -BottomLeft 'Working - please wait' -BottomRight $titleBase
 
         $links = @(Find-MklinkEntries `
             -DirectoryPath $scanRoot `
@@ -212,6 +213,7 @@ function Show-ScanAndManageLinksView {
             -IncludeHardlinks:$includeHardlinks `
             -IncludeHidden:([bool]$Settings.IncludeHiddenItems) `
             -BrokenOnly:$BrokenOnlyMode)
+        Add-TuiConsoleLine -Line "Scanned $scanRoot — $($links.Count) link(s) found"
 
         $extraHints = if ($BrokenOnlyMode) {
             '[R] Retarget Highlighted  [E] Export Manifest'
@@ -308,14 +310,11 @@ function Show-InspectPathView {
     param([psobject]$Capabilities)
 
     while ($true) {
-        Write-TuiHeader -ViewTitle 'Inspect Single Path & Hardlink Siblings' -Capabilities $Capabilities
-        Write-Host ''
-        Write-Host '  Inspect any file, symlink, junction, or hardlink:' -ForegroundColor White
-        Write-Host '    [1] Type or paste path' -ForegroundColor Cyan
-        Write-Host '    [2] Browse folder' -ForegroundColor Cyan
-        Write-Host '    [3] Browse file' -ForegroundColor Cyan
-        Write-Host ''
-        Write-TuiFooter -HintText '[1] Type Path  [2] Browse Folder  [3] Browse File  [Esc] Back'
+        $null = Draw-ThreePane -Key 'inspect-choose' -Title 'Inspect Single Path & Hardlink Siblings' `
+            -RightText (Get-TuiRightText -Capabilities $Capabilities) -LeftTitle 'INSPECT SOURCE' `
+            -LeftLines @('[1] Type or paste path', '[2] Browse folder', '[3] Browse file') `
+            -DetailLines @('Inspect any file, symlink, junction, or hardlink:') `
+            -BottomLeft '[1] Type Path  [2] Browse Folder  [3] Browse File  [Esc] Back' -BottomRight 'Inspect Path'
 
         $k = Read-TuiKey
         if ($k.Key -eq [ConsoleKey]::Escape -or $k.Key -eq [ConsoleKey]::Q) { return }
@@ -332,31 +331,33 @@ function Show-InspectPathView {
         $info = Get-LinkItemInfo -Path $target -IncludeSiblings
         $vol = Get-VolumeFileSystem -Path $target
 
-        Write-TuiHeader -ViewTitle 'Path Inspection Details' -Capabilities $Capabilities
-        Write-Host ''
-        Write-Host "  Path           : $($info.Path)" -ForegroundColor White
-        Write-Host "  Exists         : $($info.Exists)  |  Directory: $($info.IsDirectory)" -ForegroundColor Gray
-        Write-Host "  Link Type      : " -NoNewline -ForegroundColor Gray
-        Write-Host $info.LinkType -ForegroundColor (Get-LinkBadgeColor -Badge $info.LinkType)
-        Write-Host "  Status         : " -NoNewline -ForegroundColor Gray
-        Write-Host $info.Status -ForegroundColor (Get-LinkBadgeColor -Badge $info.Status)
-        Write-Host "  Volume / FS    : $($vol.DriveLetter) ($($vol.FileSystem))" -ForegroundColor Gray
-
+        $detailLines = @(
+            "Path: $($info.Path)",
+            "Exists: $($info.Exists)  |  Directory: $($info.IsDirectory)",
+            "Link Type: $($info.LinkType)",
+            "Status: $($info.Status)",
+            "Volume / FS: $($vol.DriveLetter) ($($vol.FileSystem))"
+        )
         if ($info.RawTarget) {
-            Write-Host "  Raw Target     : $($info.RawTarget)" -ForegroundColor Cyan
-            Write-Host "  Resolved Target: $($info.ResolvedTarget)" -ForegroundColor Cyan
-            Write-Host "  Target Exists  : $($info.TargetExists)" -ForegroundColor $(if ($info.TargetExists) { 'Green' } else { 'Red' })
+            $detailLines += "Raw Target: $($info.RawTarget)"
+            $detailLines += "Resolved Target: $($info.ResolvedTarget)"
+            $detailLines += "Target Exists: $($info.TargetExists)"
         }
-
         if ($info.HardlinkCount -gt 1) {
-            Write-Host "  Hardlink Count : $($info.HardlinkCount)" -ForegroundColor Magenta
+            $detailLines += "Hardlink Count: $($info.HardlinkCount)"
             if ($info.Siblings.Count -gt 0) {
-                Write-Host '  Hardlink Siblings:' -ForegroundColor Magenta
+                $detailLines += 'Hardlink Siblings:'
                 foreach ($sib in $info.Siblings) {
-                    Write-Host "    - $sib" -ForegroundColor Gray
+                    $detailLines += "  - $sib"
                 }
             }
         }
+
+        $null = Draw-ThreePane -Key 'inspect-detail' -Title 'Path Inspection Details' `
+            -RightText (Get-TuiRightText -Capabilities $Capabilities) -LeftTitle 'INSPECTION' `
+            -LeftLines @('Inspection', $target) -DetailLines $detailLines `
+            -BottomLeft 'Inspection complete' -BottomRight 'Inspect Path'
+        Add-TuiConsoleLine -Line "Inspected: $target"
 
         Show-PauseMessage -Message 'Inspection complete.' -Color Cyan
     }
@@ -413,27 +414,31 @@ function Show-SettingsView {
     )
 
     while ($true) {
-        Write-TuiHeader -ViewTitle 'Settings & Windows Symlink Capabilities' -Capabilities $Capabilities
-        Write-Host ''
-        Write-Host '  System Capabilities:' -ForegroundColor White
-        Write-Host "    Administrator Token : $($Capabilities.IsAdministrator)" -ForegroundColor $(if ($Capabilities.IsAdministrator) { 'Green' } else { 'Yellow' })
-        Write-Host "    Windows Dev Mode    : $($Capabilities.DeveloperModeEnabled)" -ForegroundColor $(if ($Capabilities.DeveloperModeEnabled) { 'Green' } else { 'Gray' })
-        Write-Host "    Can Create Symlinks : $($Capabilities.CanCreateSymlink)  (Junctions & Hardlinks always allowed)" -ForegroundColor $(if ($Capabilities.CanCreateSymlink) { 'Green' } else { 'Yellow' })
-        if (-not $Capabilities.CanCreateSymlink) {
-            Write-Host '    Tip: Enable Settings -> System -> For developers -> Developer Mode for non-admin symlinks.' -ForegroundColor DarkGray
-        }
-        Write-Host ''
-        Write-Host '  Preferences (saved to config/app.ini):' -ForegroundColor White
-        Write-Host "    [1] Require Existing Target on Create : $($Settings.RequireExistingTarget)" -ForegroundColor Cyan
-        Write-Host "    [2] Include Hardlinks in Folder Scans : $($Settings.IncludeHardlinksInScan)" -ForegroundColor Cyan
-        Write-Host "    [3] Include Hidden Files/Folders      : $($Settings.IncludeHiddenItems)" -ForegroundColor Cyan
-        Write-Host "    [4] Auto-Backup Before Unlink/Retarget: $($Settings.AutoBackupBeforeChanges)" -ForegroundColor Cyan
-        Write-Host "    [5] Scan Recursive Max Depth          : $($Settings.ScanRecursiveMaxDepth)" -ForegroundColor Cyan
-        Write-Host ''
-        Write-Host "  Config: $(Join-Path (Get-MklinkConfigRoot) 'app.ini')" -ForegroundColor DarkGray
-        Write-Host "  Backup: $($Dirs.BackupDir)" -ForegroundColor DarkGray
-        Write-Host ''
-        Write-TuiFooter -HintText '[1-5] Toggle / Edit Setting  [Esc] Back'
+        $tipLine = if (-not $Capabilities.CanCreateSymlink) {
+            'Tip: Enable Settings -> System -> For developers -> Developer Mode for non-admin symlinks.'
+        } else { '' }
+        $detailLines = @(
+            'System Capabilities:',
+            "Administrator Token: $($Capabilities.IsAdministrator)",
+            "Windows Dev Mode: $($Capabilities.DeveloperModeEnabled)",
+            "Can Create Symlinks: $($Capabilities.CanCreateSymlink) (Junctions & Hardlinks always allowed)",
+            $tipLine,
+            '',
+            "Config: $(Join-Path (Get-MklinkConfigRoot) 'app.ini')",
+            "Backup: $($Dirs.BackupDir)"
+        )
+        $leftLines = @(
+            'Preferences (saved to config/app.ini):',
+            "[1] Require Existing Target on Create: $($Settings.RequireExistingTarget)",
+            "[2] Include Hardlinks in Folder Scans: $($Settings.IncludeHardlinksInScan)",
+            "[3] Include Hidden Files/Folders: $($Settings.IncludeHiddenItems)",
+            "[4] Auto-Backup Before Unlink/Retarget: $($Settings.AutoBackupBeforeChanges)",
+            "[5] Scan Recursive Max Depth: $($Settings.ScanRecursiveMaxDepth)"
+        )
+        $null = Draw-ThreePane -Key 'settings' -Title 'Settings & Windows Symlink Capabilities' `
+            -RightText (Get-TuiRightText -Capabilities $Capabilities) -LeftTitle 'SETTINGS' `
+            -LeftLines $leftLines -DetailLines $detailLines `
+            -BottomLeft '[1-5] Toggle / Edit Setting  [Esc] Back' -BottomRight 'Settings'
 
         $k = Read-TuiKey
         if ($k.Key -eq [ConsoleKey]::Escape -or $k.Key -eq [ConsoleKey]::Q) { return }
@@ -470,6 +475,16 @@ function Start-MklinkTuiLoop {
     $settings = Get-MklinkSettings
     $dirs = Get-MklinkAppDirs
 
+    $appTitle = 'WINDOWS MKLINK TUI'
+    try {
+        $repoDir = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+        $versionFile = Join-Path $repoDir 'VERSION'
+        if (Test-Path -LiteralPath $versionFile) {
+            $versionText = (Get-Content -LiteralPath $versionFile -Raw).Trim()
+            if ($versionText) { $appTitle = "WINDOWS MKLINK TUI v$versionText" }
+        }
+    } catch { }
+
     $menuItems = @(
         @{ Key = '1'; Title = 'Create Link — Native mklink Wizard';       Desc = 'Create /D Dir Symlink, File Symlink, /J Junction, or /H Hardlink with validation' },
         @{ Key = '2'; Title = 'Scan & Manage Existing Links';             Desc = 'Recursively inspect links, retarget [R], export manifests, or safely unlink' },
@@ -479,157 +494,101 @@ function Start-MklinkTuiLoop {
         @{ Key = '6'; Title = 'Settings & Windows Capabilities';          Desc = 'Configure scan defaults and check Admin / Developer Mode symlink status' }
     )
 
+    try { [Console]::CursorVisible = $false } catch { }
     $cursor = 0
-    while ($true) {
-        $caps = Get-MklinkCapabilityStatus
-        Write-TuiHeader -ViewTitle 'Dashboard' -Capabilities $caps
+    try {
+        while ($true) {
+            $caps = Get-MklinkCapabilityStatus
 
-        # Two-pane dashboard: ACTIONS (left) + DETAILS & STATUS (right)
-        $dimDash = Get-ConsoleDimensions
-        $leftW = [Math]::Max(32, [Math]::Min(56, [Math]::Floor($dimDash.Width * 0.44)))
-        $rightW = [Math]::Max(24, $dimDash.Width - $leftW - 1)
-        $leftInner = [Math]::Max(1, $leftW - 2)
-        $rightInner = [Math]::Max(1, $rightW - 2)
-        $leftBorder = [ConsoleColor]::Cyan
-        $rightBorder = [ConsoleColor]::Gray
-        $highlightBg = [ConsoleColor]::DarkBlue
-
-        $privValue = [string]$caps.PrivilegeLabel
-        $privColor = if ($caps.IsAdministrator) { 'Green' } elseif ($caps.DeveloperModeEnabled) { 'Cyan' } else { 'Yellow' }
-        $devValue = if ($caps.DeveloperModeEnabled) { 'Enabled' } else { 'Disabled' }
-        $symValue = if ($caps.CanCreateSymlink) { 'OK' } else { 'Admin/DevMode' }
-        $symColor = if ($caps.CanCreateSymlink) { 'Green' } else { 'Yellow' }
-        $rightLines = @(
-            @{ Kind = 'kv'; Label = 'Privilege'; Value = $privValue; ValueColor = $privColor },
-            @{ Kind = 'kv'; Label = 'Dev Mode'; Value = $devValue; ValueColor = 'White' },
-            @{ Kind = 'kv'; Label = 'Symlink Cap'; Value = $symValue; ValueColor = $symColor },
-            @{ Kind = 'kv'; Label = 'Junction /J'; Value = 'OK'; ValueColor = 'Green' },
-            @{ Kind = 'kv'; Label = 'Hardlink /H'; Value = 'OK'; ValueColor = 'Green' },
-            @{ Kind = 'kv'; Label = 'PowerShell'; Value = "PS $($PSVersionTable.PSVersion.Major).$($PSVersionTable.PSVersion.Minor)"; ValueColor = 'White' },
-            @{ Kind = 'sep' },
-            @{ Kind = 'text'; Text = 'NOTES:'; Fg = 'White' }
-        )
-        if (-not $caps.CanCreateSymlink) {
-            $rightLines += @{ Kind = 'text'; Text = 'Junctions (/J) & Hardlinks (/H) work now.'; Fg = 'Yellow' }
-            $rightLines += @{ Kind = 'text'; Text = 'Press [E] for Admin to create Symlinks.'; Fg = 'Yellow' }
-        } else {
-            $rightLines += @{ Kind = 'text'; Text = 'All mklink modes available.'; Fg = 'Green' }
-        }
-
-        $totalLines = [Math]::Max($menuItems.Count + 2, $rightLines.Count + 2)
-        $kvLabelW = 12
-
-        for ($i = 0; $i -lt $totalLines; $i++) {
-            if ($i -eq 0) {
-                Write-Host ($g.TLq + $g.BTop + ' ') -NoNewline -ForegroundColor $leftBorder
-                Write-Host 'ACTIONS' -NoNewline -ForegroundColor Cyan
-                Write-Host (' ' + ($g.BTop * [Math]::Max(0, $leftW - 12)) + $g.TRq) -NoNewline -ForegroundColor $leftBorder
-            } elseif ($i -eq $totalLines - 1) {
-                Write-Host ($g.BLq + ($g.BBottom * [Math]::Max(0, $leftW - 2)) + $g.BRq) -NoNewline -ForegroundColor $leftBorder
-            } elseif (($i - 1) -lt $menuItems.Count) {
-                $m = $menuItems[$i - 1]
-                $isCur = (($i - 1) -eq $cursor)
-                $ptr = if ($isCur) { $g.Ptr } else { ' ' }
-                $keySeg = " $ptr [$($m.Key)] "
-                $avail = [Math]::Max(10, $leftInner - $keySeg.Length)
-                $titleFit = Format-TruncatedText -Text $m.Title -MaxLength $avail
-                $descFit = ''
-                $descRoom = $avail - $titleFit.Length - 3
-                if ($descRoom -ge 8) {
-                    $descFit = Format-TruncatedText -Text " — $($m.Desc)" -MaxLength $descRoom
-                }
-                $trailLen = [Math]::Max(0, $leftInner - $keySeg.Length - $titleFit.Length - $descFit.Length)
-                $trail = ' ' * $trailLen
-
-                Write-Host $g.BLeft -NoNewline -ForegroundColor $leftBorder
-                if ($isCur) {
-                    Write-Host $keySeg -NoNewline -ForegroundColor White -BackgroundColor $highlightBg
-                    Write-Host $titleFit -NoNewline -ForegroundColor White -BackgroundColor $highlightBg
-                    Write-Host ($descFit + $trail) -NoNewline -ForegroundColor Gray -BackgroundColor $highlightBg
-                } else {
-                    Write-Host $keySeg -NoNewline -ForegroundColor DarkCyan
-                    Write-Host $titleFit -NoNewline -ForegroundColor White
-                    Write-Host ($descFit + $trail) -NoNewline -ForegroundColor DarkGray
-                }
-                Write-Host $g.BRight -NoNewline -ForegroundColor $leftBorder
+            $privValue = [string]$caps.PrivilegeLabel
+            $devValue = if ($caps.DeveloperModeEnabled) { 'Enabled' } else { 'Disabled' }
+            $symValue = if ($caps.CanCreateSymlink) { 'OK' } else { 'Admin/DevMode' }
+            $detailLines = @(
+                "Privilege: $privValue",
+                "Dev Mode: $devValue",
+                "Symlink Cap: $symValue",
+                'Junction /J: OK',
+                'Hardlink /H: OK',
+                "PowerShell: PS $($PSVersionTable.PSVersion.Major).$($PSVersionTable.PSVersion.Minor)",
+                '',
+                'NOTES:'
+            )
+            if (-not $caps.CanCreateSymlink) {
+                $detailLines += 'Junctions (/J) & Hardlinks (/H) work now.'
+                $detailLines += 'Press [E] for Admin to create Symlinks.'
             } else {
-                Write-Host $g.BLeft -NoNewline -ForegroundColor $leftBorder
-                Write-Host (' ' * $leftInner) -NoNewline
-                Write-Host $g.BRight -NoNewline -ForegroundColor $leftBorder
+                $detailLines += 'All mklink modes available.'
             }
 
-            Write-Host ' ' -NoNewline
-
-            if ($i -eq 0) {
-                $rTitle = 'DETAILS & STATUS'
-                Write-Host ($g.TLq + $g.BTop + ' ') -NoNewline -ForegroundColor $rightBorder
-                Write-Host $rTitle -NoNewline -ForegroundColor White
-                Write-Host (' ' + ($g.BTop * [Math]::Max(0, $rightW - 5 - $rTitle.Length)) + $g.TRq) -ForegroundColor $rightBorder
-            } elseif ($i -eq $totalLines - 1) {
-                Write-Host ($g.BLq + ($g.BBottom * [Math]::Max(0, $rightW - 2)) + $g.BRq) -ForegroundColor $rightBorder
-            } else {
-                $rl = $null
-                if (($i - 1) -lt $rightLines.Count) { $rl = $rightLines[$i - 1] }
-
-                Write-Host $g.BLeft -NoNewline -ForegroundColor $rightBorder
-                if ($null -eq $rl) {
-                    Write-Host (' ' * $rightInner) -NoNewline
-                } elseif ($rl.Kind -eq 'sep') {
-                    Write-Host (' ' + ($g.BTop * [Math]::Max(0, $rightInner - 2)) + ' ') -NoNewline -ForegroundColor DarkGray
-                } elseif ($rl.Kind -eq 'kv') {
-                    $valFit = Format-TruncatedText -Text ([string]$rl.Value) -MaxLength ([Math]::Max(0, $rightInner - 2 - $kvLabelW - 3))
-                    $labelSeg = ' ' + ([string]$rl.Label).PadRight($kvLabelW) + ' : '
-                    Write-Host $labelSeg -NoNewline -ForegroundColor Gray
-                    Write-Host $valFit -NoNewline -ForegroundColor $rl.ValueColor
-                    $usedLen = $labelSeg.Length + $valFit.Length
-                    if ($usedLen -lt $rightInner) { Write-Host (' ' * ($rightInner - $usedLen)) -NoNewline }
-                } else {
-                    $fit = Format-TruncatedText -Text ([string]$rl.Text) -MaxLength ([Math]::Max(0, $rightInner - 2))
-                    $line = ' ' + $fit
-                    if ($line.Length -lt $rightInner) { $line = $line + (' ' * ($rightInner - $line.Length)) }
-                    Write-Host $line -NoNewline -ForegroundColor $rl.Fg
-                }
-                Write-Host $g.BRight -ForegroundColor $rightBorder
+            $leftLines = @()
+            for ($i = 0; $i -lt $menuItems.Count; $i++) {
+                $mark = if ($i -eq $cursor) { [string]$g.Ptr } else { ' ' }
+                $leftLines += "$mark [$($menuItems[$i].Key)] $($menuItems[$i].Title)"
             }
-        }
-        $elevHint = if (-not $caps.IsAdministrator) { '[E] Elevate Admin  ' } else { '' }
-        Write-TuiFooter -HintText "[Up/Dn] Navigate  [Enter / 1-6] Open  $elevHint[R] Refresh  [Q] Quit"
+            $leftLines += ''
+            $leftLines += $menuItems[$cursor].Desc
 
-        $k = Read-TuiKey
-        $selectedKey = ''
-        switch ($k.Key) {
-            ([ConsoleKey]::UpArrow)   { $cursor = if ($cursor -gt 0) { $cursor - 1 } else { $menuItems.Count - 1 } }
-            ([ConsoleKey]::DownArrow) { $cursor = ($cursor + 1) % $menuItems.Count }
-            ([ConsoleKey]::Enter)     { $selectedKey = $menuItems[$cursor].Key }
-            ([ConsoleKey]::Q)         { Clear-Host; return }
-            ([ConsoleKey]::Escape)    { Clear-Host; return }
-            ([ConsoleKey]::R)         { continue }
-            ([ConsoleKey]::E)         {
-                if (-not $caps.IsAdministrator) {
-                    try {
-                        Request-ElevatedRestart -EntryScriptPath $EntryScriptPath
-                        return
-                    } catch {
-                        Show-PauseMessage -Message "Elevation cancelled or failed: $($_.Exception.Message)" -Color Yellow
+            $elevHint = if (-not $caps.IsAdministrator) { '[E] Elevate Admin  ' } else { '' }
+            $null = Draw-ThreePane -Key 'dashboard' -Title "$appTitle - Dashboard" `
+                -RightText (Get-TuiRightText -Capabilities $caps) -LeftTitle 'ACTIONS' `
+                -LeftLines $leftLines -DetailLines $detailLines `
+                -BottomLeft "[Up/Dn] Navigate  [Enter / 1-6] Open  $elevHint[R] Refresh  [Q] Quit" -BottomRight 'Dashboard'
+
+            $k = Read-TuiKey
+            $selectedKey = ''
+            switch ($k.Key) {
+                ([ConsoleKey]::UpArrow)   { $cursor = if ($cursor -gt 0) { $cursor - 1 } else { $menuItems.Count - 1 } }
+                ([ConsoleKey]::DownArrow) { $cursor = ($cursor + 1) % $menuItems.Count }
+                ([ConsoleKey]::Enter)     { $selectedKey = $menuItems[$cursor].Key }
+                ([ConsoleKey]::Q)         { Clear-Host; return }
+                ([ConsoleKey]::Escape)    { Clear-Host; return }
+                ([ConsoleKey]::R)         { continue }
+                ([ConsoleKey]::E)         {
+                    if (-not $caps.IsAdministrator) {
+                        try {
+                            Request-ElevatedRestart -EntryScriptPath $EntryScriptPath
+                            return
+                        } catch {
+                            Show-PauseMessage -Message "Elevation cancelled or failed: $($_.Exception.Message)" -Color Yellow
+                        }
+                    }
+                }
+                default {
+                    if ($k.KeyChar -ge '1' -and $k.KeyChar -le '6') {
+                        $selectedKey = [string]$k.KeyChar
+                        $cursor = [int]$selectedKey - 1
                     }
                 }
             }
-            default {
-                if ($k.KeyChar -ge '1' -and $k.KeyChar -le '6') {
-                    $selectedKey = [string]$k.KeyChar
-                    $cursor = [int]$selectedKey - 1
-                }
-            }
-        }
 
-        switch ($selectedKey) {
-            '1' { Show-CreateLinkWizardView -Capabilities $caps -Settings $settings }
-            '2' { Show-ScanAndManageLinksView -Capabilities $caps -Settings $settings -Dirs $dirs }
-            '3' { Show-ScanAndManageLinksView -Capabilities $caps -Settings $settings -Dirs $dirs -BrokenOnlyMode }
-            '4' { Show-InspectPathView -Capabilities $caps }
-            '5' { Show-ManifestsView -Capabilities $caps -Dirs $dirs }
-            '6' { Show-SettingsView -Capabilities $caps -Settings $settings -Dirs $dirs }
+            switch ($selectedKey) {
+                '1' { Show-CreateLinkWizardView -Capabilities $caps -Settings $settings }
+                '2' { Show-ScanAndManageLinksView -Capabilities $caps -Settings $settings -Dirs $dirs }
+                '3' { Show-ScanAndManageLinksView -Capabilities $caps -Settings $settings -Dirs $dirs -BrokenOnlyMode }
+                '4' { Show-InspectPathView -Capabilities $caps }
+                '5' { Show-ManifestsView -Capabilities $caps -Dirs $dirs }
+                '6' { Show-SettingsView -Capabilities $caps -Settings $settings -Dirs $dirs }
+            }
+            if ($selectedKey) { Reset-TuiFrame }
         }
+    } catch {
+        $errText = ($_ | Out-String)
+        $logPath = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'logs\mklink-tui.log'
+        try {
+            $null = New-Item -ItemType Directory -Path (Split-Path -Parent $logPath) -Force
+            $nl = [Environment]::NewLine
+            ('[' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ']' + $nl + $errText + $nl + '---' + $nl) | Out-File -LiteralPath $logPath -Append -Encoding utf8
+        } catch { }
+        try { [Console]::CursorVisible = $true } catch { }
+        Clear-Host
+        Write-Host 'Windows MKLink TUI — crashed. Error:' -ForegroundColor Red
+        Write-Host $errText -ForegroundColor Yellow
+        Write-Host "Full error logged to: $logPath" -ForegroundColor Gray
+        Write-Host 'Press any key to exit...'
+        try { $null = [Console]::ReadKey($true) } catch { }
+        exit 1
+    } finally {
+        try { [Console]::CursorVisible = $true } catch { }
     }
 }
 

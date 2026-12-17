@@ -84,7 +84,8 @@ windows-mklink-tui/
 │   │   ├── Elevation.psm1        # Admin token + Windows Developer Mode check, UAC relaunch
 │   │   └── MklinkEngine.psm1     # Native mklink wrapper, Win32 hardlink/reparse inspector, safe unlink, retarget, manifests
 │   └── UI/
-│       ├── Theme.psm1            # Two-pane TUI chrome, glyphs, badge colors
+│       ├── Theme.psm1            # TUI glyphs (canonical standard), badge colors
+│       ├── Frame.psm1            # Three-pane frame: boxes/bars/console, diff updates
 │       ├── Controls.psm1         # Keyboard reader, multi-select list, WinForms file/folder pickers
 │       └── Views.psm1            # Dashboard and 6 interactive views
 ├── tests/
