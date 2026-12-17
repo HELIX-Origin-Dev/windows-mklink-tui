@@ -1,4 +1,4 @@
-Set-StrictMode -Version Latest
+﻿Set-StrictMode -Version Latest
 
 # Controls.psm1 — input/dialog controls on the shared three-pane frame
 # (Frame.psm1). Interaction contracts and return shapes are preserved from
