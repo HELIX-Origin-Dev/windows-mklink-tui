@@ -513,9 +513,11 @@ function Start-MklinkTuiLoop {
                 '',
                 'NOTES:'
             )
-            if (-not $caps.CanCreateSymlink) {
+            if (Test-ElevatedBrokerActive) {
+                $detailLines += 'Symlink ops run via the hidden elevated worker in this window.'
+            } elseif (-not $caps.CanCreateSymlink) {
                 $detailLines += 'Junctions (/J) & Hardlinks (/H) work now.'
-                $detailLines += 'Press [E] for Admin to create Symlinks.'
+                $detailLines += 'Press [E] to start the hidden elevated worker for Symlinks.'
             } else {
                 $detailLines += 'All mklink modes available.'
             }
@@ -528,7 +530,7 @@ function Start-MklinkTuiLoop {
             $leftLines += ''
             $leftLines += $menuItems[$cursor].Desc
 
-            $elevHint = if (-not $caps.IsAdministrator) { '[E] Elevate Admin  ' } else { '' }
+            $elevHint = if (-not $caps.IsAdministrator -and -not (Test-ElevatedBrokerActive)) { '[E] Elevate Admin  ' } else { '' }
             $null = Draw-ThreePane -Key 'dashboard' -Title "$appTitle - Dashboard" `
                 -RightText (Get-TuiRightText -Capabilities $caps) -LeftTitle 'ACTIONS' `
                 -LeftLines $leftLines -DetailLines $detailLines `
@@ -540,14 +542,17 @@ function Start-MklinkTuiLoop {
                 ([ConsoleKey]::UpArrow)   { $cursor = if ($cursor -gt 0) { $cursor - 1 } else { $menuItems.Count - 1 } }
                 ([ConsoleKey]::DownArrow) { $cursor = ($cursor + 1) % $menuItems.Count }
                 ([ConsoleKey]::Enter)     { $selectedKey = $menuItems[$cursor].Key }
-                ([ConsoleKey]::Q)         { Clear-Host; return }
-                ([ConsoleKey]::Escape)    { Clear-Host; return }
+                ([ConsoleKey]::Q)         { Stop-ElevatedBroker; Clear-Host; return }
+                ([ConsoleKey]::Escape)    { Stop-ElevatedBroker; Clear-Host; return }
                 ([ConsoleKey]::R)         { continue }
                 ([ConsoleKey]::E)         {
-                    if (-not $caps.IsAdministrator) {
+                    if (-not $caps.IsAdministrator -and -not (Test-ElevatedBrokerActive)) {
                         try {
-                            Request-ElevatedRestart -EntryScriptPath $EntryScriptPath
-                            return
+                            if (Start-ElevatedBroker -EntryScriptPath $EntryScriptPath) {
+                                Reset-TuiFrame
+                            } else {
+                                Show-PauseMessage -Message 'Elevation cancelled or failed: broker did not signal ready (UAC declined or timed out).' -Color Yellow
+                            }
                         } catch {
                             Show-PauseMessage -Message "Elevation cancelled or failed: $($_.Exception.Message)" -Color Yellow
                         }
