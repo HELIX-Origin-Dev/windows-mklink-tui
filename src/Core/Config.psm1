@@ -2,7 +2,7 @@ Set-StrictMode -Version Latest
 
 <#
     Modular config (HELIX TUI standard): project-root `config/` folder with
-    `app.ini` ([app] section, hand-editable; legacy `app.ini` still read as fallback). Runtime data (backups/logs)
+    `app.ini` ([app] section, hand-editable). Runtime data (backups/logs)
     stays in AppData. A legacy settings.json in the AppData config dir is
     still read as a fallback under app.ini values.
 #>
