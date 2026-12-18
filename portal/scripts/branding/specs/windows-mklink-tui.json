@@ -10,6 +10,7 @@
     "Windows",
     "MKLink TUI"
   ],
+  "titleOneLine": true,
   "tagline": "Safe mklink Management \u2014 Links, Junctions, Hardlinks & Manifests",
   "socialLines": [
     "PowerShell TUI & CLI for safe",
