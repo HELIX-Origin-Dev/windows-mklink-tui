@@ -15,7 +15,7 @@ function Show-PauseMessage {
     $detailLines = @($Message)
     if ($Detail) { $detailLines += $Detail }
     $detailLines += @('', 'Press any key to continue...')
-    $null = Draw-ThreePane -Key "pause|$Message" -Title 'Windows MKLink TUI' -LeftTitle 'MESSAGE' `
+    $null = Draw-ThreePane -Key "pause|$Message" -Title 'WMTUI' -LeftTitle 'MESSAGE' `
         -LeftLines @('Press any key to continue...') -DetailLines $detailLines `
         -BottomLeft 'Press any key to continue' -BottomRight 'Message'
     $null = Read-TuiKey
@@ -475,13 +475,13 @@ function Start-MklinkTuiLoop {
     $settings = Get-MklinkSettings
     $dirs = Get-MklinkAppDirs
 
-    $appTitle = 'WINDOWS MKLINK TUI'
+    $appTitle = 'WMTUI'
     try {
         $repoDir = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
         $versionFile = Join-Path $repoDir 'VERSION'
         if (Test-Path -LiteralPath $versionFile) {
             $versionText = (Get-Content -LiteralPath $versionFile -Raw).Trim()
-            if ($versionText) { $appTitle = "WINDOWS MKLINK TUI v$versionText" }
+            if ($versionText) { $appTitle = "WMTUI v$versionText" }
         }
     } catch { }
 
