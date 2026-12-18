@@ -2,7 +2,7 @@ Set-StrictMode -Version Latest
 
 <#
     Modular config (HELIX TUI standard): project-root `config/` folder with
-    `app.ini` ([app] section, hand-editable). Runtime data (backups/logs)
+    `app.ini` ([app] section, hand-editable; legacy `app.ini` still read as fallback). Runtime data (backups/logs)
     stays in AppData. A legacy settings.json in the AppData config dir is
     still read as a fallback under app.ini values.
 #>
@@ -142,6 +142,11 @@ function Get-DefaultMklinkSettings {
     }
 }
 
+function Get-MklinkConfigIniPath {
+    param([string]$ConfigDir)
+    return (Join-Path $ConfigDir 'app.ini')
+}
+
 function Get-MklinkSettings {
     [CmdletBinding()]
     param([string]$ConfigRoot = '')
@@ -164,12 +169,8 @@ function Get-MklinkSettings {
     }
 
     # Project-root modular INI wins.
-    $iniPath = $null
-    if ($ConfigRoot -and (Split-Path -Leaf $ConfigRoot) -eq 'config') {
-        $iniPath = Join-Path $ConfigRoot 'app.ini'
-    } else {
-        $iniPath = Join-Path (Get-MklinkConfigRoot -RepoRoot $ConfigRoot) 'app.ini'
-    }
+    $iniDirLoad = if ($ConfigRoot -and (Split-Path -Leaf $ConfigRoot) -eq 'config') { $ConfigRoot } else { Get-MklinkConfigRoot -RepoRoot $ConfigRoot }
+    $iniPath = Get-MklinkConfigIniPath -ConfigDir $iniDirLoad
     if (Test-Path -LiteralPath $iniPath) {
         try {
             $sections = Read-MklinkIniFile -Path $iniPath
@@ -203,12 +204,8 @@ function Save-MklinkSettings {
         [string]$ConfigRoot = ''
     )
 
-    $iniPath = $null
-    if ($ConfigRoot -and (Split-Path -Leaf $ConfigRoot) -eq 'config') {
-        $iniPath = Join-Path $ConfigRoot 'app.ini'
-    } else {
-        $iniPath = Join-Path (Get-MklinkConfigRoot -RepoRoot $ConfigRoot) 'app.ini'
-    }
+    $iniDirSave = if ($ConfigRoot -and (Split-Path -Leaf $ConfigRoot) -eq 'config') { $ConfigRoot } else { Get-MklinkConfigRoot -RepoRoot $ConfigRoot }
+    $iniPath = Join-Path $iniDirSave 'app.ini'
 
     $boolText = {
         param([bool]$Value)
