@@ -40,10 +40,10 @@ Create **File Symbolic Links**, **Directory Symbolic Links (`/D`)**, **Directory
 
 ### Launch Interactive TUI
 
-Double-click `Start-MklinkTui.cmd`, or run from PowerShell 5.1 / 7+:
+Double-click `app.cmd`, or run from PowerShell 5.1 / 7+:
 
 ```powershell
-.\Start-MklinkTui.ps1
+.\app.ps1
 ```
 
 > Directory Junctions (`/J`) and File Hardlinks (`/H`) work immediately without Administrator rights. For Symlinks (`/D` and File), either enable **Windows Developer Mode** or press `E` on the Dashboard to relaunch elevated via UAC.
@@ -52,22 +52,22 @@ Double-click `Start-MklinkTui.cmd`, or run from PowerShell 5.1 / 7+:
 
 ```powershell
 # Create a Directory Junction (/J) with pre-flight validation
-.\Start-MklinkTui.ps1 -Create -Type Junction -Link "C:\Links\Projects" -Target "D:\Projects"
+.\app.ps1 -Create -Type Junction -Link "C:\Links\Projects" -Target "D:\Projects"
 
 # Audit a folder for broken/dangling links
-.\Start-MklinkTui.ps1 -ScanFolder "C:\Links" -BrokenOnly
+.\app.ps1 -ScanFolder "C:\Links" -BrokenOnly
 
 # Inspect a file or folder (including NTFS hardlink count & siblings)
-.\Start-MklinkTui.ps1 -Inspect "C:\Links\Projects"
+.\app.ps1 -Inspect "C:\Links\Projects"
 
 # Safely unlink a junction without touching target contents
-.\Start-MklinkTui.ps1 -RemoveLink "C:\Links\Projects"
+.\app.ps1 -RemoveLink "C:\Links\Projects"
 
 # Retarget an existing or broken link
-.\Start-MklinkTui.ps1 -Retarget "C:\Links\Projects" -Target "E:\Projects"
+.\app.ps1 -Retarget "C:\Links\Projects" -Target "E:\Projects"
 
 # Scan and export discovered links as a JSON manifest
-.\Start-MklinkTui.ps1 -ScanFolder "C:\Links" -ExportManifest
+.\app.ps1 -ScanFolder "C:\Links" -ExportManifest
 ```
 
 ---
@@ -76,8 +76,8 @@ Double-click `Start-MklinkTui.cmd`, or run from PowerShell 5.1 / 7+:
 
 ```text
 windows-mklink-tui/
-├── Start-MklinkTui.ps1           # Interactive TUI & headless CLI entrypoint
-├── Start-MklinkTui.cmd           # Double-click launcher (prefers pwsh, falls back to powershell)
+├── app.ps1           # Interactive TUI & headless CLI entrypoint
+├── app.cmd           # Double-click launcher (prefers pwsh, falls back to powershell)
 ├── src/
 │   ├── Core/
 │   │   ├── Config.psm1           # App metadata, modular config/app.ini, AppData paths

@@ -1,16 +1,16 @@
 ---
 title: "Architecture & Native Interop"
-description: "Windows MKLink TUI separates core Windows/NTFS logic from console UI rendering across 7 single-responsibility PowerShell modules loaded in dependency order by Start-MklinkTui.ps1."
+description: "Windows MKLink TUI separates core Windows/NTFS logic from console UI rendering across 7 single-responsibility PowerShell modules loaded in dependency order by app.ps1."
 slug: "developer/architecture"
 category: "Developer"
 weight: 6
 ---
 
-Windows MKLink TUI separates core Windows/NTFS logic from console UI rendering across 7 single-responsibility PowerShell modules loaded in dependency order by `Start-MklinkTui.ps1`.
+Windows MKLink TUI separates core Windows/NTFS logic from console UI rendering across 7 single-responsibility PowerShell modules loaded in dependency order by `app.ps1`.
 
 ```mermaid
 flowchart LR
-    Entry["Start-MklinkTui.ps1"] --> Config["Core/Config.psm1"]
+    Entry["app.ps1"] --> Config["Core/Config.psm1"]
     Entry --> Elev["Core/Elevation.psm1"]
     Entry --> Engine["Core/MklinkEngine.psm1"]
     Entry --> Theme["UI/Theme.psm1"]

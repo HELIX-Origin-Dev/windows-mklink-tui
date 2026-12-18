@@ -29,8 +29,8 @@ native Windows mklink link types:
 --------------------------------------------------------------------------------
 Interactive TUI:
   1. Extract this release archive to any permanent folder (e.g. C:\Tools\MKLink).
-  2. Double-click "Start-MklinkTui.cmd"
-     (or run ".\Start-MklinkTui.ps1" from PowerShell 5.1 or PowerShell 7+).
+  2. Double-click "app.cmd"
+     (or run ".\app.ps1" from PowerShell 5.1 or PowerShell 7+).
   3. The header shows your active capability pill (ADMIN, DEV MODE, or
      STANDARD). Press [E] on the Dashboard to relaunch elevated via UAC.
 
@@ -65,26 +65,26 @@ Interactive TUI:
 6. HEADLESS CLI USAGE
 --------------------------------------------------------------------------------
   Create a Directory Junction (/J) with dry-run preview:
-    .\Start-MklinkTui.ps1 -Create -Type Junction -Link "C:\Links\Data" -Target "D:\Data" -WhatIf
+    .\app.ps1 -Create -Type Junction -Link "C:\Links\Data" -Target "D:\Data" -WhatIf
 
   Create a Directory Junction (/J):
-    .\Start-MklinkTui.ps1 -Create -Type Junction -Link "C:\Links\Data" -Target "D:\Data"
+    .\app.ps1 -Create -Type Junction -Link "C:\Links\Data" -Target "D:\Data"
 
   Scan a directory tree for broken links (optional JSON output):
-    .\Start-MklinkTui.ps1 -ScanFolder "C:\Links" -BrokenOnly -Json
+    .\app.ps1 -ScanFolder "C:\Links" -BrokenOnly -Json
 
   Inspect a single path (reparse type, resolved target, hardlink siblings):
-    .\Start-MklinkTui.ps1 -Inspect "C:\Links\Data"
+    .\app.ps1 -Inspect "C:\Links\Data"
 
   Safely unlink a link without touching target contents:
-    .\Start-MklinkTui.ps1 -RemoveLink "C:\Links\Data"
+    .\app.ps1 -RemoveLink "C:\Links\Data"
 
   Retarget an existing or broken link:
-    .\Start-MklinkTui.ps1 -Retarget "C:\Links\Data" -Target "E:\Data"
+    .\app.ps1 -Retarget "C:\Links\Data" -Target "E:\Data"
 
   Export / restore a JSON link manifest:
-    .\Start-MklinkTui.ps1 -ScanFolder "C:\Links" -ExportManifest
-    .\Start-MklinkTui.ps1 -RestoreManifest "<path-to-manifest.json>"
+    .\app.ps1 -ScanFolder "C:\Links" -ExportManifest
+    .\app.ps1 -RestoreManifest "<path-to-manifest.json>"
 
 7. DATA & BACKUP LOCATIONS
 --------------------------------------------------------------------------------

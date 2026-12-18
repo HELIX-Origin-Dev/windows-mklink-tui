@@ -15,7 +15,7 @@ This roadmap tracks feature milestones for **Windows MKLink TUI** by **HELIX Ori
 
 - [x] Compact keyboard TUI with adaptive Unicode/ASCII glyphs, native File/Folder picker dialogs, and live `/` search filter.
 - [x] Six interactive views: Create Link Wizard, Scan & Manage Links, Broken Links Audit & Repair, Single Path Inspector, Manifest Backups/Restore, and Settings/Capabilities.
-- [x] Scriptable headless CLI switches (`-Create`, `-ScanFolder`, `-BrokenOnly`, `-Inspect`, `-RemoveLink`, `-Retarget`, `-ExportManifest`, `-RestoreManifest`, `-WhatIf`, `-Json`) and `Start-MklinkTui.cmd`.
+- [x] Scriptable headless CLI switches (`-Create`, `-ScanFolder`, `-BrokenOnly`, `-Inspect`, `-RemoveLink`, `-Retarget`, `-ExportManifest`, `-RestoreManifest`, `-WhatIf`, `-Json`) and `app.cmd`.
 
 ## Milestone 3 — Verification, CI & Documentation (Complete)
 

@@ -23,5 +23,5 @@ jobs:
       repository: ${{ github.repository }}
       ref: ${{ github.sha }}
       profile: powershell
-      smoke_command: '{shell} -NoProfile -ExecutionPolicy Bypass -File Start-MklinkTui.ps1 -Inspect "%SystemRoot%" -Json'
+      smoke_command: '{shell} -NoProfile -ExecutionPolicy Bypass -File app.ps1 -Inspect "%SystemRoot%" -Json'
     secrets: inherit

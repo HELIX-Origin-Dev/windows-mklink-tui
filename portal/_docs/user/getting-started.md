@@ -18,12 +18,12 @@ weight: 1
 
 ### Option 1: Double-Click Launcher
 
-Run `Start-MklinkTui.cmd` from File Explorer or `cmd.exe`. It automatically uses PowerShell 7 (`pwsh.exe`) when available and falls back to Windows PowerShell 5.1 (`powershell.exe`).
+Run `app.cmd` from File Explorer or `cmd.exe`. It automatically uses PowerShell 7 (`pwsh.exe`) when available and falls back to Windows PowerShell 5.1 (`powershell.exe`).
 
 ### Option 2: PowerShell Terminal
 
 ```powershell
-.\Start-MklinkTui.ps1
+.\app.ps1
 ```
 
 The top header immediately displays your capability badge:

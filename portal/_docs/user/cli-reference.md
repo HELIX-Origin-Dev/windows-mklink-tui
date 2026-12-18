@@ -1,12 +1,12 @@
 ---
 title: "Headless CLI Reference"
-description: "Start-MklinkTui.ps1 exposes every engine operation as scriptable parameters with optional -WhatIf dry-runs and -Json output."
+description: "app.ps1 exposes every engine operation as scriptable parameters with optional -WhatIf dry-runs and -Json output."
 slug: "user/cli-reference"
 category: "User"
 weight: 4
 ---
 
-`Start-MklinkTui.ps1` exposes every engine operation as scriptable parameters with optional `-WhatIf` dry-runs and `-Json` output.
+`app.ps1` exposes every engine operation as scriptable parameters with optional `-WhatIf` dry-runs and `-Json` output.
 
 ## Parameters
 
@@ -50,14 +50,14 @@ flowchart LR
 
 ```powershell
 # Preview creating a Directory Junction without modifying disk
-.\Start-MklinkTui.ps1 -Create -Type Junction -Link "C:\Links\Data" -Target "D:\Data" -WhatIf
+.\app.ps1 -Create -Type Junction -Link "C:\Links\Data" -Target "D:\Data" -WhatIf
 
 # Find all broken links under a workspace as JSON
-.\Start-MklinkTui.ps1 -ScanFolder "C:\Workspace" -BrokenOnly -Json
+.\app.ps1 -ScanFolder "C:\Workspace" -BrokenOnly -Json
 
 # Inspect a hardlinked file and list all sibling paths
-.\Start-MklinkTui.ps1 -Inspect "C:\Data\shared.bin"
+.\app.ps1 -Inspect "C:\Data\shared.bin"
 
 # Retarget a broken junction safely
-.\Start-MklinkTui.ps1 -Retarget "C:\Links\Data" -Target "E:\Data"
+.\app.ps1 -Retarget "C:\Links\Data" -Target "E:\Data"
 ```
