@@ -45,7 +45,7 @@ if ($suites.Count -eq 0) {
 . (Join-Path $testsRoot '_harness.ps1')
 
 Write-Host ''
-Write-Host "Windows MKLink TUI Test Suite — PowerShell $($PSVersionTable.PSVersion) ($($PSVersionTable.PSEdition))" -ForegroundColor Cyan
+Write-Host "WMTUI Test Suite — PowerShell $($PSVersionTable.PSVersion) ($($PSVersionTable.PSEdition))" -ForegroundColor Cyan
 Write-Host ('-' * 74) -ForegroundColor DarkGray
 
 foreach ($suite in $suites) {
