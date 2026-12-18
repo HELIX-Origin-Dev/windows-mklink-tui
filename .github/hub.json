@@ -1,6 +1,7 @@
 {
   "exclude": false,
   "display_name": "Windows MKLink TUI",
+  "abbreviation": "WMT",
   "category": "Windows Tools",
   "fallback_description": "Compact PowerShell 5.1 & 7+ TUI and CLI for native Windows mklink (Symlinks, Junctions, Hardlinks) with pre-flight NTFS validation, safe unlinking, and JSON manifests.",
   "featured": false,
