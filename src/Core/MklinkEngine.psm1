@@ -537,6 +537,21 @@ function Remove-MklinkEntrySafe {
             DryRun   = $false
         }
     } catch {
+        $inElevatedWorker = $false
+        try { $inElevatedWorker = [bool]$script:MklinkInElevatedWorker } catch { }
+        if (-not $inElevatedWorker) {
+            try {
+                return Invoke-MklinkElevatedWorker -Op 'RemoveEntry' -Plan @{ LinkPath = [string]$info.Path }
+            } catch {
+                return [pscustomobject]@{
+                    Success  = $false
+                    Path     = $info.Path
+                    LinkType = $info.LinkType
+                    Message  = "Failed to unlink (elevated worker): $($_.Exception.Message)"
+                    DryRun   = $false
+                }
+            }
+        }
         return [pscustomobject]@{
             Success  = $false
             Path     = $info.Path
@@ -565,6 +580,18 @@ function New-MklinkEntry {
         [switch]$ForceReplace,
         [switch]$WhatIfMode
     )
+
+    $inElevatedWorker = $false
+    try { $inElevatedWorker = [bool]$script:MklinkInElevatedWorker } catch { }
+    if (-not $WhatIfMode -and -not $inElevatedWorker -and $LinkType -in @('FileSymlink', 'DirSymlink')) {
+        $capsNow = Get-MklinkCapabilityStatus
+        if (-not $capsNow.CanCreateSymlink) {
+            return Invoke-MklinkElevatedWorker -Op 'NewEntry' -Plan @{
+                LinkType = [string]$LinkType; LinkPath = [string]$LinkPath; TargetPath = [string]$TargetPath
+                RequireExistingTarget = [bool]$RequireExistingTarget; ForceReplace = [bool]$ForceReplace
+            }
+        }
+    }
 
     $check = Test-MklinkPreconditions `
         -LinkType $LinkType `
@@ -666,6 +693,18 @@ function Repair-MklinkTarget {
         return [pscustomobject]@{
             Success = $false
             Message = "Only existing Symlinks and Junctions can be retargeted (found: $($info.LinkType))."
+        }
+    }
+
+    $inElevatedWorker = $false
+    try { $inElevatedWorker = [bool]$script:MklinkInElevatedWorker } catch { }
+    if (-not $WhatIfMode -and -not $inElevatedWorker -and $info.LinkType -in @('FileSymlink', 'DirSymlink')) {
+        $capsNow = Get-MklinkCapabilityStatus
+        if (-not $capsNow.CanCreateSymlink) {
+            return Invoke-MklinkElevatedWorker -Op 'RepairTarget' -Plan @{
+                LinkPath = [string]$info.Path; NewTargetPath = [string]$NewTargetPath
+                RequireExistingTarget = [bool]$RequireExistingTarget
+            }
         }
     }
 
@@ -888,6 +927,20 @@ function Import-MklinkManifest {
 
     if (-not (Test-Path -LiteralPath $ManifestFile -PathType Leaf)) {
         throw "Manifest file not found: $ManifestFile"
+    }
+
+    $inElevatedWorker = $false
+    try { $inElevatedWorker = [bool]$script:MklinkInElevatedWorker } catch { }
+    if (-not $WhatIfMode -and -not $inElevatedWorker) {
+        $capsNow = Get-MklinkCapabilityStatus
+        if (-not $capsNow.CanCreateSymlink) {
+            $peek = Get-Content -LiteralPath $ManifestFile -Raw -Encoding UTF8 | ConvertFrom-Json
+            $hasSymlink = $false
+            foreach ($e in @($peek.links)) { if ($e.linkType -in @('FileSymlink', 'DirSymlink')) { $hasSymlink = $true; break } }
+            if ($hasSymlink) {
+                return Invoke-MklinkElevatedWorker -Op 'ImportManifest' -Plan @{ ManifestFile = [string]$ManifestFile; ForceReplace = [bool]$ForceReplace }
+            }
+        }
     }
 
     $data = Get-Content -LiteralPath $ManifestFile -Raw -Encoding UTF8 | ConvertFrom-Json
