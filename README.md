@@ -20,6 +20,7 @@ Create **File Symbolic Links**, **Directory Symbolic Links (`/D`)**, **Directory
 
 ---
 
+![Windows MKLink TUI — three-pane dashboard](portal/assets/img/tui-preview.png)
 ## Key Features
 
 - **All 4 Native `mklink` Link Types:**

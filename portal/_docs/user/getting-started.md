@@ -14,7 +14,7 @@ weight: 1
   - **Directory Junctions (`/J`)** and **File Hardlinks (`/H`)** require only standard user privileges.
   - **File & Directory Symbolic Links (`/D`)** require either **Administrator privileges** or **Windows Developer Mode** (`Settings -> System -> For developers -> Developer Mode`).
 
-## Launching the TUI
+## Launch
 
 ### Option 1: Double-Click Launcher
 

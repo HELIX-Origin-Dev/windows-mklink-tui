@@ -1,5 +1,5 @@
 ---
-title: "Architecture & Native Interop"
+title: "Architecture"
 description: "Windows MKLink TUI separates core Windows/NTFS logic from console UI rendering across 7 single-responsibility PowerShell modules loaded in dependency order by app.ps1."
 slug: "developer/architecture"
 category: "Developer"

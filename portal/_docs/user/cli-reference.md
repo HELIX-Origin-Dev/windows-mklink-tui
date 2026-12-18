@@ -1,5 +1,5 @@
 ---
-title: "Headless CLI Reference"
+title: "CLI Reference"
 description: "app.ps1 exposes every engine operation as scriptable parameters with optional -WhatIf dry-runs and -Json output."
 slug: "user/cli-reference"
 category: "User"

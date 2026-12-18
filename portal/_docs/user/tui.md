@@ -1,7 +1,7 @@
 ---
-title: "TUI Navigation & Views"
+title: "The TUI"
 description: "The compact TUI adapts cleanly to both Windows Terminal (UTF-8) and legacy conhost.exe (7-bit ASCII fallback)."
-slug: "user/tui-guide"
+slug: "user/tui"
 category: "User"
 weight: 3
 ---
@@ -10,6 +10,8 @@ The compact TUI adapts cleanly to both Windows Terminal (UTF-8) and legacy `conh
 
 ## Layout
 
+![Windows MKLink TUI — three-pane dashboard](/assets/img/tui-preview.png)
+
 The TUI uses the three-pane layout shared by HELIX Origin console tools (reuse this `Theme`/`Frame`/`Controls` pattern):
 
 - **Title bar:** a full-width rounded bar with the app name/version and current view (left) and environment (`PS x.y | ADMIN`/`STANDARD`) on the right.
@@ -17,6 +19,8 @@ The TUI uses the three-pane layout shared by HELIX Origin console tools (reuse t
 - **Bottom bar:** a framed hint bar directly under the console pane, with segmented `[Key] Label` hints in sky/gray.
 
 Borders use rounded line glyphs in UTF-8 and solid block elements in OEM codepages so they render as solid lines in every console font; the Start scripts/launchers force UTF-8 output.
+
+![Windows MKLink TUI — three-pane dashboard](/assets/img/tui-preview.png)
 
 ```mermaid
 flowchart TD
@@ -30,7 +34,7 @@ flowchart TD
     Scan -->|"R / E"| RepairExport["Retarget / export manifest"]
 ```
 
-## Multi-Select List Controls
+## Keybindings
 
 | Key | Action |
 | --- | --- |

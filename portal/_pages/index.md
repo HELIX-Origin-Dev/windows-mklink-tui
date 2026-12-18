@@ -34,6 +34,7 @@ flowchart LR
 > [!TIP]
 > The preview is the point: you always see the exact `mklink` command line — with `<Link>` and `<Target>` already validated — before anything touches the filesystem.
 
+![Windows MKLink TUI — three-pane dashboard](/assets/img/tui-preview.png)
 ## Supported `mklink` Modes
 
 | Link Type | Native Flag | Target Kind | Privileges Required | Scope |
@@ -46,5 +47,5 @@ flowchart LR
 ## Where to Start
 
 - **New users:** Read [Getting Started](/user/getting-started/) and [Link Types & Pre-Flight Rules](/user/link-types/).
-- **Daily workflows:** Explore [TUI Navigation & Views](/user/tui-guide/) and [Headless CLI Reference](/user/cli-reference/).
+- **Daily workflows:** Explore [TUI Navigation & Views](/user/tui/) and [Headless CLI Reference](/user/cli-reference/).
 - **Contributors:** See [Architecture & Native Interop](/developer/architecture/) and [Testing & CI](/developer/testing-and-ci/).
