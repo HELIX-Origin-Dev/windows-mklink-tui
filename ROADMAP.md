@@ -21,7 +21,7 @@ This roadmap tracks feature milestones for **Windows MKLink TUI** by **HELIX Ori
 
 - [x] Zero-dependency automated NTFS test suite (`tests/Run-Tests.ps1`) verifying AST parsing, PS 5.1 compatibility, real Junction & Hardlink creation, target-preserving unlink safety, broken-link repair, and manifest restore.
 - [x] GitHub Actions CI running on both Windows PowerShell 5.1 and PowerShell 7+.
-- [x] Modular mdBook documentation (`docs/user/*`, `docs/developer/*`) deployed to `https://windows-mklink-tui.helix-origin.club/`.
+- [x] Modular portal documentation (`portal/_docs/user/*`, `portal/_docs/developer/*`) deployed to `https://windows-mklink-tui.helix-origin.club/`.
 
 ## Milestone 4 — Advanced Power-User Workflows (Planned)
 
